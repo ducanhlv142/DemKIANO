@@ -7,51 +7,62 @@ async function openScan(p: Page, file?: string) {
   await p.goto(`${URL8}#tap`); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Mở ảnh hoặc PDF bản in' }).click();
   if (file) { await p.getByTestId('scanfile').setInputFiles(file); await expect(p.locator('.prepbox canvas')).toBeVisible(); await expect(p.getByRole('button', { name: /^Nhận dạng/ })).toBeEnabled(); }
 }
-async function recognise(p: Page) { await openScan(p, PRINT); await p.getByRole('button', { name: /^Nhận dạng/ }).click(); await expect(p.getByTestId('left')).toHaveText(/Còn 6\/6 ô chưa duyệt, 1 ô nghi sai/, { timeout: 50_000 }); }
+/** Nhận dạng xong là đứng ở màn hình tập */
+async function toPractice(p: Page) { await openScan(p, PRINT); await p.getByRole('button', { name: /^Nhận dạng/ }).click(); await expect(p.getByTestId('scan-note')).toContainText('Đã đọc xong 6 ô', { timeout: 50_000 }); await expect(p.locator('.scan')).toHaveCount(0); }
+async function recognise(p: Page) { await toPractice(p); await p.getByRole('button', { name: 'Xem và sửa' }).click(); await expect(p.getByTestId('left')).toHaveText('6 ô, 1 ô nghi sai'); }
 
-test('ảnh in: nhận dạng, sửa chùm ba, thêm ô bị sót, duyệt hết rồi mới tập được', async ({ page: p }) => {
+test('ảnh in vào thẳng màn hình tập, phát được cả bài, không phải duyệt', async ({ page: p }) => {
   const errs: string[] = []; p.on('pageerror', (e) => errs.push(e.message));
-  await recognise(p);
-  const use = p.getByRole('button', { name: 'Dùng bản này để tập' }), ok = p.getByRole('button', { name: 'Ô này đúng' }), cur = p.getByTestId('cur');
-  await expect(use).toBeDisabled(); await expect(p.locator('.gap')).toContainText('Máy bỏ sót 1 khuông nhạc');
+  await toPractice(p); await expect(p.getByTestId('scan-note')).toContainText('1 ô có thể sai: 1'); await expect(p.getByTestId('scan-note')).toContainText('Máy bỏ sót 1 khuông nhạc');
+  await expect(p.getByTestId('range')).toContainText('Ô 0–5'); await expect(p.getByRole('button', { name: /Đô Rê/ })).toHaveAttribute('aria-pressed', 'true');
+  await p.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'count', { timeout: 15_000 }); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'play', { timeout: 15_000 });
+  await p.getByRole('button', { name: 'Tạm dừng' }).click(); await p.getByRole('button', { name: 'Đóng' }).click(); await expect(p.getByTestId('scan-note')).toHaveCount(0);
+  // Tải lại trang vẫn còn bài
+  await p.reload(); await expect(p.getByTestId('range')).toContainText('Ô 0–5'); expect(errs).toEqual([]);
+});
+test('PDF có trang trống ở giữa vẫn thành một bài liền', async ({ page: p }) => {
+  await openScan(p, PRINT); for (const n of [2, 3]) { await p.getByTestId('scanfile').setInputFiles(PRINT); await expect(p.getByRole('button', { name: `Trang ${n}` })).toBeVisible(); }
+  await p.getByRole('button', { name: 'Nhận dạng 3 trang' }).click(); await expect(p.getByTestId('scan-note')).toContainText('Đã đọc xong 14 ô', { timeout: 50_000 }); await expect(p.getByTestId('scan-note')).toContainText('Trang 2 không có nhạc');
+  await expect(p.getByTestId('range')).toContainText('Ô 1–14');
+});
+test('xem lại: sửa chùm ba, thêm ô bị sót rồi tập bằng bản đã sửa', async ({ page: p }) => {
+  const errs: string[] = []; p.on('pageerror', (e) => errs.push(e.message));
+  await recognise(p); const cur = p.getByTestId('cur');
   await p.getByRole('button', { name: 'Cả trang' }).click(); await expect(p.locator('.missed')).toHaveCount(1); await p.getByRole('button', { name: 'Cả trang' }).click();
-  // "Cả dòng đúng" không được duyệt hộ ô đang nghi sai
-  await p.getByRole('button', { name: 'Cả dòng đúng' }).click(); await expect(p.getByTestId('left')).toHaveText(/Còn 1\/6/); await expect(cur).toHaveText('Ô 1');
-  await expect(p.getByTestId('doubt')).toContainText('dài hơn số chỉ nhịp');
+  await expect(cur).toHaveText('Ô 1'); await expect(p.getByTestId('doubt')).toContainText('dài hơn số chỉ nhịp');
   for (const i of [0, 1, 2]) { await p.locator('.chips [role=option]').nth(i).click(); await p.getByRole('button', { name: 'chùm 3' }).click(); }
-  await expect(p.getByTestId('doubt')).toHaveCount(0); await ok.click(); await expect(p.getByTestId('left')).toHaveText('Đã duyệt mọi ô');
-  await expect(use).toBeDisabled(); // còn khuông bị sót chưa xác nhận
+  await expect(p.getByTestId('doubt')).toHaveCount(0); await expect(p.getByTestId('left')).toHaveText('6 ô, không còn ô nghi sai');
   for (let i = 0; i < 6; i++) if (await p.getByRole('button', { name: 'Ô sau' }).isEnabled()) await p.getByRole('button', { name: 'Ô sau' }).click();
   await p.getByText('Sửa cả ô, cả bè').click(); await p.getByRole('button', { name: 'Thêm ô trống sau ô này' }).click(); await expect(cur).toHaveText('Ô 6');
   await p.getByRole('button', { name: 'Đổi thành nốt' }).click(); await p.getByRole('button', { name: 'Lên bậc' }).click(); await p.getByRole('button', { name: 'tròn', exact: true }).click();
-  await expect(p.locator('.chips [role=option]')).toHaveText(/Đô5.*tròn/); await ok.click();
-  await p.getByLabel('Tôi đã xem chỗ bị sót').check(); await p.getByLabel('Tên bài').fill('Bài từ ảnh');
-  await use.click();
+  await expect(p.locator('.chips [role=option]')).toHaveText(/Đô5.*tròn/); await p.getByLabel('Tên bài').fill('Bài từ ảnh');
+  await p.getByRole('button', { name: 'Dùng bản này để tập' }).click();
   await expect(p.locator('.scan')).toHaveCount(0); await expect(p.getByTestId('range')).toContainText('Ô 0–6');
   await expect(p.getByText('Đã lưu bài trên máy này.')).toBeVisible();
-  // Tải lại trang vẫn còn bài, khỏi phải duyệt lại
+  // Bản đã sửa thay bản cũ trong kho, không để lại hai bài
+  await p.getByRole('button', { name: 'Bài nhạc' }).click(); await expect(p.locator('.songs.mine li')).toHaveCount(1); await expect(p.getByRole('button', { name: 'Xem và sửa bản máy đọc' })).toBeVisible();
   await p.reload(); await expect(p.getByTestId('range')).toContainText('Ô 0–6'); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await expect(p.getByRole('button', { name: /^Bài từ ảnh/ })).toBeVisible();
   await p.getByRole('button', { name: 'Xóa Bài từ ảnh' }).click(); await p.getByRole('button', { name: 'Xóa Bài từ ảnh' }).click(); await expect(p.getByText('Bài đã lưu trên máy')).toHaveCount(0);
   await expect(p.locator('.osmd svg').first()).toBeVisible(); expect(errs).toEqual([]);
 });
-test('sửa một ô đã duyệt thì phải duyệt lại, hoàn tác trả về như cũ', async ({ page: p }) => {
-  await recognise(p); await p.getByRole('button', { name: 'Ô này đúng' }).click(); await expect(p.getByTestId('left')).toHaveText(/Còn 5\/6/);
-  await p.getByRole('button', { name: 'Ô trước' }).click(); await expect(p.getByTestId('cur')).toHaveText(/đã duyệt/); await expect(p.locator('.chips [role=option]')).toHaveText(/Sol4/);
-  await p.getByRole('button', { name: 'Lên bậc' }).click(); await expect(p.locator('.chips [role=option]')).toHaveText(/La4/); await expect(p.getByTestId('left')).toHaveText(/Còn 6\/6/);
-  await p.getByRole('button', { name: 'Hoàn tác' }).click(); await expect(p.locator('.chips [role=option]')).toHaveText(/Sol4/); await expect(p.getByTestId('cur')).toHaveText(/đã duyệt/);
+test('sửa rồi hoàn tác trả về như cũ', async ({ page: p }) => {
+  await recognise(p); await p.getByRole('button', { name: 'Ô trước' }).click(); await expect(p.locator('.chips [role=option]')).toHaveText(/Sol4/);
+  await p.getByRole('button', { name: 'Lên bậc' }).click(); await expect(p.locator('.chips [role=option]')).toHaveText(/La4/);
+  await p.getByRole('button', { name: 'Hoàn tác' }).click(); await expect(p.locator('.chips [role=option]')).toHaveText(/Sol4/);
 });
-test('nghe một ô phát ra tiếng thật', async ({ page: p }) => {
-  await p.addInitScript(() => { const o = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { (window as unknown as { nghe: string }).nghe = this.src; return o.call(this); }; });
-  await recognise(p); await p.getByRole('button', { name: 'Nghe ô này' }).click(); await p.waitForFunction(() => 'nghe' in window);
-  const r = await p.evaluate(async () => { const b = await (await fetch((window as unknown as { nghe: string }).nghe)).arrayBuffer(), a = await new AudioContext().decodeAudioData(b), d = a.getChannelData(0); return { peak: d.reduce((m, x) => Math.max(m, Math.abs(x)), 0), sec: a.duration }; });
-  expect(r.peak).toBeGreaterThan(0.05); expect(r.sec).toBeGreaterThan(0.5); expect(r.sec).toBeLessThan(8);
+test('nghe một ô có đếm vào nhịp và đọc nốt, tắt đi thì chỉ còn tiếng đàn', async ({ page: p }) => {
+  await p.addInitScript(() => { const o = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { const s = this.src; void fetch(s).then((r) => r.arrayBuffer()).then(async (b) => { const a = await new AudioContext().decodeAudioData(b), d = a.getChannelData(0); (window as unknown as { nghe: object[] }).nghe.push({ peak: d.reduce((m, x) => Math.max(m, Math.abs(x)), 0), sec: a.duration }); }); return o.call(this); }; (window as unknown as { nghe: object[] }).nghe = []; });
+  await recognise(p); const heard = (n: number) => p.waitForFunction((n) => { const w = (window as unknown as { nghe: { peak: number; sec: number }[] }).nghe; return w.length >= n && w[n - 1]; }, n).then((h) => h.jsonValue() as Promise<{ peak: number; sec: number }>);
+  await p.getByRole('button', { name: 'Nghe ô này' }).click(); const a = await heard(1); expect(a.peak).toBeGreaterThan(0.05);
+  await p.getByRole('button', { name: 'Dừng nghe' }).click(); await p.getByLabel('Có đếm và đọc nốt').uncheck(); await p.getByRole('button', { name: 'Nghe ô này' }).click(); const b = await heard(2);
+  expect(b.peak).toBeGreaterThan(0.05); expect(b.sec).toBeGreaterThan(0.5); expect(a.sec - b.sec).toBeGreaterThan(1.2); // dài thêm đúng một ô đếm vào
 });
-test('tải MusicXML về, chỉnh ở ngoài rồi nhập lại, phải duyệt lại từ đầu', async ({ page: p }) => {
-  await recognise(p); await p.getByRole('button', { name: 'Ô này đúng' }).click(); await p.getByText('Sửa cả ô, cả bè').click();
+test('tải MusicXML về, chỉnh ở ngoài rồi nhập lại', async ({ page: p }) => {
+  await recognise(p); await p.getByRole('button', { name: 'Ô trước' }).click(); await p.getByText('Sửa cả ô, cả bè').click();
   const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Tải MusicXML' }).click()]);
   const xml = readFileSync((await d.path())!, 'utf8'); expect(xml).toContain('<score-partwise');
   await p.getByTestId('reup').setInputFiles({ name: 'sua.musicxml', mimeType: 'application/xml', buffer: Buffer.from(xml.replace('<step>G</step>', '<step>B</step>')) });
-  await expect(p.locator('.chips [role=option]').first()).toHaveText(/Si4/); await expect(p.locator('.chips [role=option]')).toHaveCount(1); await expect(p.getByTestId('left')).toHaveText(/Còn 6\/6/);
+  await expect(p.locator('.chips [role=option]').first()).toHaveText(/Si4/); await expect(p.locator('.chips [role=option]')).toHaveCount(1);
   await p.getByTestId('reup').setInputFiles({ name: 'hong.musicxml', mimeType: 'application/xml', buffer: Buffer.from('<score-partwise><part') });
   await expect(p.locator('.fix .hint[role=status]')).not.toBeEmpty(); await expect(p.locator('.chips [role=option]')).toHaveText(/Si4/);
 });

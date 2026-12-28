@@ -3,7 +3,7 @@
 Phiên bản 1.0.0 theo đặc tả V3. Bảng trạng thái từng tính năng nằm trong README.
 
 ## Kết quả kiểm thử gần nhất
-Môi trường: Linux, Node 22, Chrome 159 không màn hình. `npm run check` đạt: typecheck, lint, 73/73 unit, 51/51 Playwright (22 đo âm thanh, 22 luồng trình duyệt và đọc ảnh, 7 luồng ngoại tuyến và cập nhật). WebKit không tải được trong môi trường này nên chưa thử.
+Môi trường: Linux, Node 22, Chrome 159 không màn hình. `npm run check` đạt: typecheck, lint, 76/76 unit, 54/54 Playwright (22 đo âm thanh, 25 luồng trình duyệt và đọc ảnh, 7 luồng ngoại tuyến và cập nhật). WebKit không tải được trong môi trường này nên chưa thử.
 
 Ngoại tuyến (hồ sơ Chrome thật trên đĩa, tắt máy chủ và bật chế độ offline trước khi mở lại):
 
@@ -90,3 +90,5 @@ Bài mẫu in ra 300 DPI rồi đọc lại, so từng nốt với bản gốc:
 - Đồng hồ duy nhất: `AudioContext.currentTime`; ctx = origin + t/scale trong `src/audio/engine.ts`.
 - OSMD phải tắt gộp ô nghỉ, nếu không ánh xạ ô → vị trí vẽ bị lệch.
 - Âm cuối của "Sol" được cắt cùng pha với điểm lặp; bỏ bước này thì cao độ lệch hàng chục cent lúc ghép.
+- Audiveris 5.11 không xuất MusicXML nếu có trang không có nhạc ("transcription did not complete"), và khi xuất lại nhiều phần thì đặt trùng tên `mvtnull.mxl`. `omr/server.mjs` xuất lại từng cụm trang vào thư mục riêng; `src/importer/merge.ts` nối các phần. Tắt cắt bài theo lề bằng `-constant …indentations=false`.
+- Duyệt từng ô trước khi tập không còn bắt buộc, theo yêu cầu người dùng 28/12/2026.

@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { APP_NAME, SPEED } from '../config';
 import { pickVoice, voiceOf, VOICES, type VoiceId } from '../audio/bank';
 import type { Levels } from '../audio/mixer';
+import type { ReviewInput } from './scan/Review';
+import { scanNotice } from './scan/notice';
 import { extractXml, ImportError } from '../importer/loadFile';
 import { parseScore } from '../importer/parseScore';
 import type { Score } from '../model/types';
@@ -25,6 +27,7 @@ import { stageOf, type StageId } from './stage/stages';
 
 // Bản một tệp HTML không có dịch vụ local đi kèm nên không mang theo phần đọc ảnh.
 const CAN_SCAN = import.meta.env.MODE !== 'single';
+const Review = import.meta.env.MODE !== 'single' ? lazy(() => import('./scan/Review').then((m) => ({ default: m.Review }))) : null;
 const ScanFlow = import.meta.env.MODE !== 'single' ? lazy(() => import('./scan/ScanFlow').then((m) => ({ default: m.ScanFlow }))) : null;
 const isScan = (f: File) => /^image\/|pdf$/.test(f.type) || /\.(pdf|png|jpe?g|webp|hei[cf])$/i.test(f.name);
 
@@ -63,9 +66,11 @@ export function App() {
   /** Việc cần làm ngay khi bài mới đã vào bộ phát: tự phát, hoặc đứng ở ô đã dừng lần trước. */
   const next = useRef<'phat' | 'mo-lai' | null>('mo-lai');
   const [error, setError] = useState<{ text: string; hint?: string } | null>(null);
-  const [panel, setPanel] = useState<'none' | 'songs' | 'settings' | 'lab' | 'scan' | 'help' | 'stage'>('none');
+  const [panel, setPanel] = useState<'none' | 'songs' | 'settings' | 'lab' | 'scan' | 'review' | 'help' | 'stage'>('none');
   const [picking, setPicking] = useState<null | { first: number | null }>(null);
   const [drag, setDrag] = useState(false);
+  /** Ảnh và bản máy đọc của lần quét gần nhất, giữ tới khi quét bài khác hoặc đóng trang */
+  const [scan, setScan] = useState<{ input: ReviewInput; key: string } | null>(null), [hideScan, setHideScan] = useState(false);
   const [scanFiles, setScanFiles] = useState<File[]>([]);
   const { score, prefs, src } = song;
   const { cfg, scale, levels } = prefs;
@@ -99,10 +104,20 @@ export function App() {
     const at = store.get<number>(`vt:${score.key}`); if (at !== null) restore(at);
   }, [session, home, score, toggle, restore]);
   const reload = useCallback(async () => { try { setSaved(await library.list()); } catch { setSaved([]); } }, []);
-  const save = async (s: Song) => {
+  const save = async (s: Song, quiet = false) => {
     const from = s.src.kind === 'tam' ? s.src.from : 'tep';
-    try { await library.put({ key: s.score.key, title: s.score.title, xml: s.score.xml, source: from, savedAt: Date.now() }); setSong((c) => (c.score.key === s.score.key ? { ...c, src: { kind: 'luu' } } : c)); setNote('Đã lưu bài trên máy này.'); await reload(); }
+    try { await library.put({ key: s.score.key, title: s.score.title, xml: s.score.xml, source: from, savedAt: Date.now() }); setSong((c) => (c.score.key === s.score.key ? { ...c, src: { kind: 'luu' } } : c)); if (!quiet) setNote('Đã lưu bài trên máy này.'); await reload(); }
     catch (e) { setError({ text: `Chưa lưu được bài. ${e instanceof Error ? e.message : ''}`, hint: 'Bạn vẫn tập được ngay bây giờ. Lần sau hãy mở lại từ tệp gốc.' }); }
+  };
+  /** Bản đọc từ ảnh vào thẳng màn hình tập. `edited`: vừa sửa ở màn hình xem lại, thay cho bản đang lưu. */
+  const openScan = (input: ReviewInput, edited = false) => {
+    const old = scan; let made: Song | null = null;
+    const ok = load(() => { const s = open(input.xml, { kind: 'tam', from: 'anh' }); return (made = edited && s.score.measures.length === score.measures.length && valid(prefs, s.score) ? { ...s, prefs } : s); });
+    const now = made as Song | null;
+    if (old && old.input.pages !== input.pages) old.input.pages.forEach((p) => URL.revokeObjectURL(p.url));
+    setScan({ input, key: now?.score.key ?? '' }); setHideScan(edited);
+    if (!ok || !now) { setPanel('review'); return; } // bản đọc hỏng tới mức chưa phát được: mở chỗ sửa luôn
+    void save(now, !edited).then(async () => { if (edited && old?.key && old.key !== now.score.key) { await library.remove(old.key); await reload(); } });
   };
   const resume = useCallback(async () => {
     const l = store.get<GlobalPrefs>('chung')?.last; if (!l) { goPractice(); return; }
@@ -166,6 +181,7 @@ export function App() {
     ...(player.voiceError ? [player.voiceError] : []),
     ...(score.tempoMissing ? [`Bản nhạc không ghi tốc độ ở đầu bài; đang dùng ${Math.round(score.tempos[0]!.qpm)} nốt đen/phút, bạn sửa được ở ô tốc độ.`] : []),
   ];
+  const scanned = scan && scan.key === score.key ? scanNotice(scan.input, score) : null;
   const playing = state === 'playing' || state === 'loading';
   useEffect(() => { setBusy(playing); }, [playing]);
   const range = `Ô ${no(cfg.from)}–${no(cfg.to)}`, tempo = `${unit} = ${Math.round(bpm)}`, lastId = src.kind === 'mau' ? src.id : src.kind === 'luu' ? score.key : '';
@@ -189,6 +205,7 @@ export function App() {
         {!home && !playing && !error && !picking && <div className="stack">
           <UpdateBar onSave={leave} />
           {state === 'interrupted' ? <div className="toast" role="status"><span>Đang dừng giữa bài.</span><button type="button" onClick={toggle}>Tiếp tục có đếm vào</button></div>
+            : scanned && !hideScan ? <div className="toast" role="status" data-testid="scan-note"><span>Đã đọc xong {score.measures.length} ô, bấm Phát để tập luôn.{scanned.missing.map((x) => ` ${x}.`)}{scanned.doubts.length > 0 && ` ${scanned.doubts.length} ô có thể sai: ${scanned.doubts.slice(0, 6).map(no).join(', ')}${scanned.doubts.length > 6 ? '…' : ''}.`}</span><span className="pair"><button type="button" onClick={() => { leave(); setPanel('review'); }}>Xem và sửa</button><button type="button" onClick={() => setHideScan(true)}>Đóng</button></span></div>
             : src.kind === 'tam' && !hideSave ? <div className="toast" role="status"><span>Bài này chưa lưu, đóng trang là phải mở lại từ tệp.</span><span className="pair"><button type="button" onClick={() => void save(song)}>Lưu trên máy này</button><button type="button" onClick={() => setHideSave(true)}>Để sau</button></span></div>
             : note ? <div className="toast" role="status">{note}</div>
             : notes.length > 0 && <details className="notes" data-testid="notes"><summary>{notes.length} điều cần biết trước khi phát</summary><ul>{notes.map((n) => <li key={n}>{n}</li>)}</ul></details>}
@@ -222,7 +239,7 @@ export function App() {
         <header><h2>{APP_NAME}</h2><button type="button" onClick={() => setPanel('none')}>Đóng</button></header>
         <button type="button" className="wide" onClick={() => fileInput.current?.click()}>Mở tệp MusicXML</button>
         <p className="hint">Đọc được .musicxml, .xml và .mxl. Bản nhạc chỉ nằm trên máy bạn.</p>
-        {CAN_SCAN ? <><button type="button" className="wide" onClick={() => { leave(); setScanFiles([]); setPanel('scan'); }}>Mở ảnh hoặc PDF bản in</button><p className="hint">Audiveris đọc bản in ngay trên máy tính của bạn, rồi bạn duyệt từng ô trước khi tập.</p></>
+        {CAN_SCAN ? <><button type="button" className="wide" onClick={() => { leave(); setScanFiles([]); setPanel('scan'); }}>Mở ảnh hoặc PDF bản in</button><p className="hint">Audiveris đọc bản in ngay trên máy tính của bạn. Đọc xong là tập được ngay.</p>{scanned && <button type="button" className="wide ghost" onClick={() => { leave(); setPanel('review'); }}>Xem và sửa bản máy đọc</button>}</>
           : <p className="hint">Muốn đọc ảnh hoặc PDF, hãy chạy app từ thư mục đầy đủ (DemKIANO.bat) trên máy tính có cài Audiveris.</p>}
         {src.kind === 'tam' && <button type="button" className="wide" onClick={() => { setPanel('none'); void save(song); }}>Lưu “{score.title}” trên máy này</button>}
         {saved.length > 0 && <><h3>Bài đã lưu trên máy</h3><ul className="songs mine">{saved.map((s) => <li key={s.key}><button type="button" aria-current={s.key === score.key} onClick={() => load(() => open(s.xml, { kind: 'luu' }))}><b>{s.title}</b><span>{s.source === 'anh' ? 'Đọc từ ảnh' : 'Từ tệp'}, lưu ngày {new Date(s.savedAt).toLocaleDateString('vi')}</span></button>
@@ -237,7 +254,8 @@ export function App() {
         onProfile={(id) => { const p = profileOf(id); patch((x) => ({ ...x, profile: id, levels: { ...x.levels, sing: { ...x.levels.sing, mute: !p.sing } }, cfg: { ...x.cfg, timbre: p.timbre, countMode: p.countMode } })); }}
         onPart={(i) => patch((x) => { const d = defaults(score, i, x.cfg.from, x.cfg.to); return { ...x, profile: d.profile, levels: { ...x.levels, sing: { ...x.levels.sing, mute: d.levels.sing.mute } }, cfg: { ...x.cfg, part: i, staff: 0, voice: '', singStaff: d.cfg.singStaff, timbre: d.cfg.timbre, countMode: d.cfg.countMode } }; })}
         onClear={() => { leave(); store.clear(); setSaved([]); setGlobal(GLOBAL); setSong({ score, src: src.kind === 'luu' ? { kind: 'tam', from: 'tep' } : src, prefs: defaults(score, 0, 0, score.measures.length - 1) }); library.clear().catch(() => setError({ text: 'Trình duyệt chưa cho xóa các bài đã lưu.', hint: 'Hãy đóng các tab khác của app rồi thử lại.' })); }} />}
-      {panel === 'scan' && ScanFlow && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><ScanFlow files={scanFiles} onClose={() => setPanel('none')} onUse={(xml, keep) => { let made: Song | null = null; if (load(() => (made = open(xml, { kind: 'tam', from: 'anh' }))) && keep && made) void save(made); }} /></Suspense>}
+      {panel === 'scan' && ScanFlow && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><ScanFlow files={scanFiles} onClose={() => setPanel('none')} onUse={openScan} /></Suspense>}
+      {panel === 'review' && scan && Review && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><div className="scan"><Review input={scan.input} voicePick={global.voicePick} onBack={() => setPanel('none')} onUse={(xml, map) => openScan({ ...scan.input, xml, map }, true)} /></div></Suspense>}
       {panel === 'help' && <Help onClose={() => setPanel('none')} />}
       <Curtain key={`man-${stage.id}`} id={stage.id} open={!home} />
       {home && <Home last={global.last} onTry={tryNow} onResume={() => { unlock(); void resume(); }} onOpen={() => { goPractice(); setPanel('songs'); }} onHelp={() => setPanel('help')} stage={stage.id} onStage={setStage} />}

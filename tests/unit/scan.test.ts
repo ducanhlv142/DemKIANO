@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { jpegSize, jpegsToPdf, splitPages } from '../../omr/server.mjs';
 import { XmlEditor } from '../../src/importer/editXml';
 import { extractXml } from '../../src/importer/loadFile';
+import { mergeParts } from '../../src/importer/merge';
 import { matchMeasures, missedStaves, parseOmr, skewOf, type ScanMeasure } from '../../src/importer/omr';
 import { parseScore } from '../../src/importer/parseScore';
 import { note, sample, sampleXml, wrap } from './helpers';
@@ -100,4 +101,23 @@ describe('gói trang gửi cho Audiveris', () => {
     const a = jpg(10, 10); expect(splitPages(Buffer.concat([len(a.length), a, len(a.length), a]))).toHaveLength(2);
     expect(() => splitPages(Buffer.concat([len(a.length + 5), a]))).toThrow(); expect(() => splitPages(Buffer.alloc(0))).toThrow(); expect(() => splitPages(Buffer.concat([len(4), Buffer.from('abcd')]))).toThrow();
   });
+});
+
+describe('nối các phần Audiveris đọc riêng', () => {
+  const info = parseOmr(bytes('hai-phan.omr'));
+  const part = (k: number, n: number) => { const xml = extractXml(bytes(`hai-phan-${n}.mxl`), 'x.mxl'); return { xml, ...matchMeasures(info.scores[k]!, numbers(xml)) }; };
+  it('trang trống ở giữa: nối thành một bài, ô nào vẫn khớp đúng trang ấy', () => {
+    const a = part(0, 1), b = part(1, 3), all = mergeParts([a, b])!, s = parseScore(all.xml), one = parseScore(a.xml), k = one.measures.length;
+    expect(s.measures).toHaveLength(k * 2); expect(all.map).toHaveLength(k * 2); expect(new Set(s.measures.map((m) => m.number)).size).toBe(k * 2);
+    expect(all.map.slice(0, k).every((m) => m?.page === 0)).toBe(true); expect(all.map.slice(k).every((m) => m?.page === 2)).toBe(true);
+    const c = (m: number) => s.notes.filter((n) => n.measure === m).map((n) => [n.staff, n.midi, n.onset, n.dur]);
+    for (let i = 0; i < k; i++) expect(c(i + k)).toEqual(c(i));
+  });
+  it('phần sau không ghi số chỉ nhịp thì theo nhịp phần trước', () => {
+    const st = (id: number): ScanMeasure => ({ id, page: 0, system: 0, x: 0, y: 0, w: 1, h: 1, doubt: 'x', noTime: true });
+    const r = mergeParts([{ xml: wrap([note('C', 4, 6)], '<time><beats>3</beats><beat-type>4</beat-type></time>'), map: [st(1)], lost: [] }, { xml: wrap([note('D', 4, 6), note('E', 4, 6)], ''), map: [st(1), st(2)], lost: [] }])!;
+    const s = parseScore(r.xml); expect(s.measures.map((m) => m.time.label)).toEqual(['3/4', '3/4', '3/4']); expect(s.measures.map((m) => m.number)).toEqual(['1', '2', '3']);
+    expect(r.map.map((m) => m?.doubt)).toEqual(['x', null, null]); expect(s.warnings.filter((w) => w.severe)).toEqual([]);
+  });
+  it('khác số khuông thì không nối bừa', () => { expect(mergeParts([part(0, 1), { xml: wrap([note('C', 4, 8)]), map: [null], lost: [] }])).toBeNull(); });
 });
