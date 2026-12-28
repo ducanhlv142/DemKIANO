@@ -1,13 +1,8 @@
-// Dựng lại các biểu tượng PNG từ public/icons/bieu-tuong.svg: node scripts/make-icons.mjs (cần Chrome, đặt CHROME_PATH)
+// Dựng public/brand/maskable-512.png từ icon-512.png chính thức: node scripts/make-icons.mjs (cần Chrome, đặt CHROME_PATH)
+// Chỉ thu còn 86% trên nền #080B12 để cả hình nằm trong vòng tròn an toàn 80%, không vẽ lại.
 import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
-const svg = readFileSync('public/icons/bieu-tuong.svg', 'utf8'), square = svg.replace(' rx="112"', '');
-// Biểu tượng che: nội dung nằm gọn trong vòng tròn an toàn 80%
-const safe = square.replace('<g fill', '<g transform="translate(256 256) scale(.78) translate(-256 -240)" fill');
-const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-for (const [name, size, s] of [['icon-192', 192, svg], ['icon-512', 512, svg], ['icon-che-512', 512, safe], ['apple-touch-icon', 180, square]]) {
-  const p = await b.newPage({ viewport: { width: size, height: size } });
-  await p.setContent(`<style>*{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${s}`);
-  await p.screenshot({ path: `public/icons/${name}.png`, omitBackground: true });
-}
-await b.close();
+const src = readFileSync('public/brand/icon-512.png').toString('base64');
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined }), p = await b.newPage({ viewport: { width: 512, height: 512 } });
+await p.setContent(`<style>*{margin:0}body{background:#080B12;display:grid;place-items:center;height:512px}</style><img width="440" height="440" src="data:image/png;base64,${src}">`);
+await p.locator('img').evaluate((i) => i.decode()); await p.screenshot({ path: 'public/brand/maskable-512.png' }); await b.close();

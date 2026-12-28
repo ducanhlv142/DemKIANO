@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { APP_NAME, VERSION } from '../config';
 import { applyUpdate, install, offline, refreshApp, retryOffline } from '../pwa/offline';
+import kuvko from './brand/kuvko-logo-horizontal-currentcolor.svg?raw';
 import type { LastSong } from './storage';
 import { StageGrid } from './stage/StagePicker';
 import type { StageId } from './stage/stages';
@@ -8,7 +9,7 @@ import type { StageId } from './stage/stages';
 const mb = (n: number) => `${(n / 1e6).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`;
 export const useOffline = () => useSyncExternalStore(offline.subscribe, offline.get);
 /** Gọi tên phần còn thiếu theo cách người dùng hiểu. */
-function part(url: string) { return /giong\/dem/.test(url) ? 'giọng đếm' : /giong\//.test(url) ? 'giọng xướng âm' : /\.(png|svg|webmanifest)$/.test(url) ? 'biểu tượng' : /\.css$/.test(url) ? 'giao diện' : 'mã ứng dụng'; }
+function part(url: string) { return /giong\/dem/.test(url) ? 'giọng đếm' : /giong\//.test(url) ? 'giọng xướng âm' : /\.(png|svg|ico|webmanifest)$/.test(url) ? 'biểu tượng' : /\.css$/.test(url) ? 'giao diện' : 'mã ứng dụng'; }
 
 export function OfflineNote() {
   const s = useOffline();
@@ -29,6 +30,8 @@ export function UpdateBar({ onSave }: { onSave(): void }) {
 export function Home({ last, onTry, onResume, onOpen, onHelp, stage, onStage }: { last: LastSong | null; onTry(): void; onResume(): void; onOpen(): void; onHelp(): void; stage: StageId; onStage(id: StageId): void }) {
   return <div className="home" role="region" aria-label="Màn hình đầu">
     <div className="homein">
+      {/* Tệp logo chính thức, nhúng nguyên để hai chữ K ăn theo màu nền sân khấu */}
+      <div className="kuvko" dangerouslySetInnerHTML={{ __html: kuvko }} />
       <h1>{APP_NAME}</h1><p className="lede">Nghe mẫu, bắt nhịp, xướng âm và tập từng đoạn cùng bản nhạc.</p>
       {last && <button type="button" className="big1" onClick={onResume}><b>Tập tiếp</b><span>{last.title}, {last.range}, {last.bpm}</span></button>}
       <button type="button" className={last ? 'big2' : 'big1'} onClick={onTry}><b>Tập thử ngay</b><span>Bài 12 ô có sẵn: nghe mẫu một lượt rồi tự chơi, có hai ô nghỉ</span></button>
