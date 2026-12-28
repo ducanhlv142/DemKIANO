@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { APP_NAME, SPEED } from '../config';
+import { SPEED } from '../config';
 import { octaveFor, pickVoice, voiceOf, VOICES, type VoiceId } from '../audio/bank';
 import type { Levels } from '../audio/mixer';
 import type { ReviewInput } from './scan/Review';
@@ -15,12 +15,17 @@ import { guessProfile, profileOf } from './profiles';
 import { SAMPLES } from './samples';
 import { ScoreView } from './ScoreView';
 import type { Layout } from './scoreLayout';
-import { Settings } from './Settings';
+import { Settings, type Tab } from './Settings';
 import { Help, Home, UpdateBar } from './Home';
 import { library, type SavedSong } from './library';
 import { store, type GlobalPrefs, type SongPrefs } from './storage';
 import { usePlayer } from './usePlayer';
 import { VoiceLab } from './VoiceLab';
+import { Dock, type DockPanel } from './Dock';
+import { Icon } from './icons';
+import { Sheet } from './kit';
+import { Library, type LibraryProps } from './Library';
+import { ModeSheet, RangeSheet, SoundSheet, TempoSheet } from './sheets/controls';
 import { Curtain, Stage } from './stage/Stage';
 import { StageGrid } from './stage/StagePicker';
 import { stageOf, type StageId } from './stage/stages';
@@ -58,16 +63,23 @@ function open(xml: string, src: Source, from?: number, to?: number): Song {
   return { score, src, prefs: valid(saved, score) ? saved : defaults(score, 0, (from ?? 1) - 1, (to ?? score.measures.length) - 1) };
 }
 
+type Panel = 'none' | 'songs' | 'settings' | 'lab' | 'scan' | 'review' | 'help' | 'stage' | DockPanel;
+const DOCK: Partial<Record<Panel, string>> = { range: 'Đoạn tập', tempo: 'Tốc độ', mode: 'Cách tập', sound: 'Âm thanh' };
+
 export function App() {
   const [global, setGlobal] = useState<GlobalPrefs>(() => ({ ...GLOBAL, ...store.get<GlobalPrefs>('chung') }));
   const [song, setSong] = useState<Song>(() => openSample(global.last?.kind === 'mau' ? global.last.id : TRY));
-  const [home, setHome] = useState(() => !atPractice()), [saved, setSaved] = useState<SavedSong[]>([]), [asking, setAsking] = useState(''), [note, setNote] = useState(''), [hideSave, setHideSave] = useState(false);
+  const [home, setHome] = useState(() => !atPractice()), [saved, setSaved] = useState<SavedSong[]>([]), [note, setNote] = useState(''), [hideSave, setHideSave] = useState(false);
   /** Tải lại trang giữa lúc tập bài đã lưu: bài nằm trong kho nên phải chờ đọc ra, chưa được ghi đè "bài gần nhất". */
   const [booting, setBooting] = useState(() => atPractice() && global.last?.kind === 'luu');
   /** Việc cần làm ngay khi bài mới đã vào bộ phát: tự phát, hoặc đứng ở ô đã dừng lần trước. */
   const next = useRef<'phat' | 'mo-lai' | null>('mo-lai');
   const [error, setError] = useState<{ text: string; hint?: string } | null>(null);
-  const [panel, setPanel] = useState<'none' | 'songs' | 'settings' | 'lab' | 'scan' | 'review' | 'help' | 'stage'>('none');
+  /** Bảng đang mở, bảng đang trượt đóng, và bảng sẽ quay lại khi bấm mũi tên */
+  const [{ panel, leaving, back }, setPanels] = useState<{ panel: Panel; leaving: Panel | null; back: Panel }>({ panel: 'none', leaving: null, back: 'none' });
+  const setPanel = useCallback((p: Panel, back: Panel = 'none') => setPanels((o) => ({ panel: p, leaving: p !== 'none' ? null : o.panel === 'none' ? o.leaving : o.panel, back: p === 'none' ? o.back : back })), []);
+  useEffect(() => { if (!leaving) return; const t = setTimeout(() => setPanels((o) => ({ ...o, leaving: null })), 220); return () => clearTimeout(t); }, [leaving]);
+  const [tab, setTab] = useState<Tab>('phan'), [at, setAt] = useState(0);
   const [picking, setPicking] = useState<null | { first: number | null }>(null);
   const [drag, setDrag] = useState(false);
   /** Ảnh và bản máy đọc của lần quét gần nhất, giữ tới khi quét bài khác hoặc đóng trang */
@@ -98,7 +110,7 @@ export function App() {
   const load = useCallback((make: () => Song, then: 'phat' | 'mo-lai' = 'mo-lai') => {
     try { const s = make(); leave(); next.current = then; setSong(s); setError(null); setPicking(null); setPanel('none'); setNote(''); setHideSave(false); goPractice(); return true; }
     catch (e) { setPanel('none'); goPractice(); setError(e instanceof ImportError ? { text: e.message, hint: e.hint } : { text: `Không đọc được tệp: ${e instanceof Error ? e.message : String(e)}` }); return false; }
-  }, [leave, goPractice]);
+  }, [leave, goPractice, setPanel]);
   // Chạy sau hiệu ứng của bộ phát, khi bộ phát đã nhận bài mới
   useEffect(() => {
     const todo = next.current; if (home || !todo) return; next.current = null;
@@ -143,13 +155,13 @@ export function App() {
     // chỉ chạy một lần khi mở app
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { const back = () => { if (atPractice()) setHome(false); else { leave(); next.current = 'mo-lai'; setPanel('none'); setHome(true); } }; window.addEventListener('popstate', back); return () => window.removeEventListener('popstate', back); }, [leave]);
+  useEffect(() => { const back = () => { if (atPractice()) setHome(false); else { leave(); next.current = 'mo-lai'; setPanel('none'); setHome(true); } }; window.addEventListener('popstate', back); return () => window.removeEventListener('popstate', back); }, [leave, setPanel]);
   const goHome = () => {
     if ((history.state as { tap?: number } | null)?.tap) { history.back(); return; }
     // Mở thẳng vào trang tập thì phía sau không có màn hình đầu để quay lại
     history.replaceState(null, '', location.pathname + location.search); leave(); next.current = 'mo-lai'; setPanel('none'); setHome(true);
   };
-  const importFile = useCallback(async (f: File) => { if (CAN_SCAN && isScan(f)) { leave(); setError(null); setScanFiles([f]); setPanel('scan'); return; } const b = new Uint8Array(await f.arrayBuffer()); load(() => open(extractXml(b, f.name), { kind: 'tam', from: 'tep' })); }, [load, leave]);
+  const importFile = useCallback(async (f: File) => { if (CAN_SCAN && isScan(f)) { leave(); setError(null); setScanFiles([f]); setPanel('scan'); return; } const b = new Uint8Array(await f.arrayBuffer()); load(() => open(extractXml(b, f.name), { kind: 'tam', from: 'tep' })); }, [load, leave, setPanel]);
 
   const onLayout = useCallback((l: Layout | null, sc: HTMLElement) => painter.setLayout(l, sc), [painter]);
   const onViewError = useCallback((text: string) => setError({ text }), []);
@@ -162,7 +174,9 @@ export function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (home || e.repeat || e.ctrlKey || e.metaKey || e.altKey || t.closest('input,select,textarea,[data-keycap],.scan')) return;
+      if (e.key === 'Escape' && !t.closest('[data-keycap],.scan')) { setPicking(null); setPanel('none'); return; }
+      // Thanh trượt chỉ cần phím mũi tên, nên phím cách vẫn là phát hoặc dừng
+      if (home || e.repeat || e.ctrlKey || e.metaKey || e.altKey || t.closest('input:not([type=range],[type=checkbox]),select,textarea,[data-keycap],.scan')) return;
       const act = Object.entries(global.keys).find(([, code]) => code === e.code)?.[0];
       if (!act) return;
       e.preventDefault();
@@ -171,7 +185,9 @@ export function App() {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [home, global.keys, toggle, toA, setScale]);
+  }, [home, global.keys, toggle, toA, setScale, setPanel]);
+  // Đổi ô đầu thì cuộn bản nhạc tới đúng chỗ đó
+  useEffect(() => { painter.reset(); }, [cfg.from, painter]);
 
   const base = tempoAt(score, cfg.from), bi = beatInfo(score.measures[cfg.from]!.time), perBeat = num(bi.len);
   const bpm = (base * scale) / perBeat, unit = bi.compound ? '♩.' : { 4: '𝅝', 2: '𝅗𝅥', 1: '♩', 0.5: '♪' }[perBeat] ?? '♩';
@@ -190,87 +206,81 @@ export function App() {
   useEffect(() => { if (!home && !booting && lastId) setGlobal((g) => ({ ...g, last: { kind: src.kind === 'mau' ? 'mau' : 'luu', id: lastId, title: score.title, range, bpm: tempo } })); }, [home, booting, lastId, src.kind, score.title, range, tempo]);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 6000); return () => clearTimeout(t); }, [note]);
 
+  const show = panel !== 'none' ? panel : leaving, out = panel === 'none', close = () => setPanel('none');
+  const openDock = (p: DockPanel, x: number) => { setAt(x); setPicking(null); setPanel(panel === p ? 'none' : p); };
+  const lib: LibraryProps = {
+    canScan: CAN_SCAN, saved, current: home ? null : src.kind === 'mau' ? { kind: 'mau', id: src.id } : { kind: src.kind, id: score.key },
+    onFile: () => fileInput.current?.click(), onScan: () => { leave(); setScanFiles([]); setPanel('scan'); },
+    onSaved: (s) => load(() => open(s.xml, { kind: 'luu' })), onSample: (id) => load(() => openSample(id)),
+    onRemove: (s) => { void library.remove(s.key).then(reload); if (s.key === score.key) setSong((c) => ({ ...c, src: { kind: 'tam', from: s.source } })); if (global.last?.id === s.key) setGlobal((g) => ({ ...g, last: null })); },
+  };
+  const toLab = (from: Panel) => { leave(); setPanel('lab', from); };
+  const canAccomp = score.notes.some((n) => n.part !== cfg.part) || (score.parts[cfg.part]!.staves > 1 && cfg.staff !== 0);
+
   return (
     <div className="app" data-stage={stage.id} data-motion={global.motion} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) void importFile(f); }}>
       <Stage key={stage.id} id={stage.id} live />
+      <div className="bar" inert={home}>
+        <button type="button" className="round flat" aria-label="Về màn hình đầu" onClick={goHome}><Icon n="back" /></button>
+        <button type="button" className="title" aria-label={`Bài nhạc: ${score.title}`} aria-expanded={panel === 'songs'} onClick={() => setPanel(panel === 'songs' ? 'none' : 'songs')}><b>{score.title}</b><Icon n="down" /></button>
+        <button type="button" className="round flat" aria-label="Tùy chỉnh" aria-expanded={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}><Icon n="sliders" /></button>
+      </div>
       <div className="hud" ref={hud} data-testid="hud" data-kind="idle" inert={home}>
         <div className="turn"><strong data-h="turn" /><span data-h="next" /></div>
-        <div className="note"><strong data-h="main" data-testid="main" /><span data-h="sub" data-testid="sub" /><i className="hold"><i data-h="hold" /></i></div>
-        <div className="meta"><span data-h="then" /><span data-h="chord" /><span><b data-h="bar" /> · tốc độ <b data-h="bpm" /></span></div>
+        <div className="lamps" data-h="lamps" />
+        <div className="note"><strong data-h="main" data-testid="main" /><span data-h="sub" data-testid="sub" /></div>
+        <div className="meta"><span data-h="then" /><span data-h="chord" /></div>
+        <i className="hold"><i data-h="hold" /></i>
       </div>
 
-      <main inert={home}>
+      <main inert={home} data-pick={picking ? '' : undefined}>
         <ScoreView score={score} from={cfg.from} to={cfg.to} pickFirst={picking?.first ?? null} soloPart={prefs.soloView && score.parts.length > 1 ? cfg.part : null} zoom={prefs.zoom}
           overlay={overlay} onLayout={onLayout} onMeasure={onMeasure} onError={onViewError} />
-        {picking && <div className="toast" role="status">{picking.first === null ? 'Chạm vào ô đầu của đoạn cần tập' : `Ô đầu là ${no(picking.first)}. Chạm vào ô cuối`}<button type="button" onClick={() => setPicking(null)}>Thôi</button></div>}
+        {picking && <div className="stack"><div className="toast" role="status"><Icon n="tap" /><span>{picking.first === null ? 'Chạm vào ô đầu của đoạn cần tập' : `Ô đầu là ${no(picking.first)}. Chạm vào ô cuối`}</span><button type="button" className="btn small" onClick={() => setPicking(null)}>Thôi</button></div></div>}
         {!home && !playing && !error && !picking && <div className="stack">
           <UpdateBar onSave={leave} />
-          {state === 'interrupted' ? <div className="toast" role="status"><span>Đang dừng giữa bài.</span><button type="button" onClick={toggle}>Tiếp tục có đếm vào</button></div>
-            : scanned && !hideScan ? <div className="toast" role="status" data-testid="scan-note"><span>Đã đọc xong {score.measures.length} ô, bấm Phát để tập luôn.{scanned.missing.map((x) => ` ${x}.`)}{scanned.time && ` Không thấy số chỉ nhịp, app đoán là ${scanned.time}.`}{scanned.guessed.length > 0 && ` App tự sửa trường độ ở ${few(scanned.guessed.map(no))}.`}{scanned.doubts.length > 0 && ` Có thể còn sai ở ${few(scanned.doubts.map(no))}.`}</span><span className="pair"><button type="button" onClick={() => { leave(); setPanel('review'); }}>Xem và sửa</button><button type="button" onClick={() => setHideScan(true)}>Đóng</button></span></div>
-            : src.kind === 'tam' && !hideSave ? <div className="toast" role="status"><span>Bài này chưa lưu, đóng trang là phải mở lại từ tệp.</span><span className="pair"><button type="button" onClick={() => void save(song)}>Lưu trên máy này</button><button type="button" onClick={() => setHideSave(true)}>Để sau</button></span></div>
-            : note ? <div className="toast" role="status">{note}</div>
-            : notes.length > 0 && <details className="notes" data-testid="notes"><summary>{notes.length} điều cần biết trước khi phát</summary><ul>{notes.map((n) => <li key={n}>{n}</li>)}</ul></details>}
+          {state === 'interrupted' ? <div className="toast" role="status"><span>Đang dừng giữa bài.</span><button type="button" className="btn small gold" onClick={toggle}>Tiếp tục có đếm vào</button></div>
+            : scanned && !hideScan ? <div className="toast tall" role="status" data-testid="scan-note"><span><b>Đã đọc xong {score.measures.length} ô, bấm Phát để tập luôn.</b>{scanned.missing.map((x) => ` ${x}.`)}{scanned.time && ` Không thấy số chỉ nhịp, app đoán là ${scanned.time}.`}{scanned.guessed.length > 0 && ` App tự sửa trường độ ở ${few(scanned.guessed.map(no))}.`}{scanned.doubts.length > 0 && ` Có thể còn sai ở ${few(scanned.doubts.map(no))}.`}</span><button type="button" className="btn small" onClick={() => { leave(); setPanel('review'); }}>Xem và sửa</button><button type="button" className="round flat x" aria-label="Đóng" onClick={() => setHideScan(true)}><Icon n="close" /></button></div>
+            : src.kind === 'tam' && !hideSave ? <div className="toast" role="status"><span>Lưu bài này cho lần sau?</span><span className="pair"><button type="button" className="btn small gold" onClick={() => void save(song)}>Lưu trên máy này</button><button type="button" className="btn small" onClick={() => setHideSave(true)}>Để sau</button></span></div>
+            : note ? <div className="toast slim" role="status"><Icon n="check" /><span>{note}</span></div>
+            : notes.length > 0 && <details className="notes" data-testid="notes"><summary>{notes.length} điều cần biết trước khi phát<Icon n="down" /></summary><ul>{notes.map((n) => <li key={n}>{n}</li>)}</ul></details>}
         </div>}
-        {error && <div className="toast bad" role="alert"><div><b>{error.text}</b>{error.hint && <p>{error.hint}</p>}</div><button type="button" onClick={() => setError(null)}>Đóng</button></div>}
+        {error && <div className="stack"><div className="toast tall bad" role="alert"><span><b>{error.text}</b>{error.hint && <p>{error.hint}</p>}</span><button type="button" className="round flat x" aria-label="Đóng" onClick={() => setError(null)}><Icon n="close" /></button></div></div>}
         {drag && <div className="drop">Thả tệp .musicxml, .xml, .mxl{CAN_SCAN ? ', ảnh hoặc PDF' : ''} vào đây</div>}
       </main>
 
-      <div className="lamps" data-h="lamps" inert={home} />
-      <footer inert={home}>
-        <button type="button" className="play" onClick={toggle} aria-label={playing ? 'Tạm dừng' : state === 'idle' ? 'Phát' : 'Tiếp tục'}><Icon d={playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z'} /><span>{playing ? 'Dừng' : state === 'idle' ? 'Phát' : 'Tiếp tục'}</span></button>
-        <button type="button" onClick={toA} aria-label="Về đầu đoạn A"><Icon d="M6 5h2.5v14H6zM19 5v14L9.5 12z" /><span>Về A</span></button>
-        <div className="group" role="group" aria-label="Tốc độ">
-          <button type="button" onClick={() => setScale((x) => x - 0.05)} aria-label="Chậm hơn">−</button>
-          <label className="bpm"><span>{unit} =</span><NumberBox label="Số phách mỗi phút" value={Math.round(bpm)} min={Math.ceil((base * SPEED.min) / perBeat)} max={Math.floor((base * SPEED.max) / perBeat)} onCommit={(v) => setScale(() => (v * perBeat) / base)} /></label>
-          <button type="button" onClick={() => setScale((x) => x + 0.05)} aria-label="Nhanh hơn">+</button>
-        </div>
-        <div className="seg" role="group" aria-label="Chế độ tập">
-          <button type="button" aria-pressed={cfg.mode === 'steady'} onClick={() => setCfg({ mode: 'steady' })}>Dẫn nhịp</button>
-          <button type="button" aria-pressed={cfg.mode === 'echo'} onClick={() => setCfg({ mode: 'echo' })}>Mẫu rồi tập</button>
-        </div>
-        <button type="button" aria-pressed={!!picking} onClick={() => setPicking(picking ? null : { first: null })} data-testid="range"><span className="big">Ô {no(cfg.from)}–{no(cfg.to)}</span><span>Chọn đoạn</span></button>
-        <button type="button" aria-pressed={!levels.sing.mute} onClick={() => patch((p) => ({ ...p, levels: { ...p.levels, sing: { ...p.levels.sing, mute: !p.levels.sing.mute } } }))}><span className="big">Đô Rê</span><span>{levels.sing.mute ? 'Giọng tắt' : 'Giọng bật'}</span></button>
-        <button type="button" aria-pressed={cfg.loop} onClick={() => setCfg({ loop: !cfg.loop })}><Icon d="M17 3l4 4-4 4V8H7v4H5V6h12zM7 21l-4-4 4-4v3h10v-4h2v6H7z" /><span>Lặp</span></button>
-        <button type="button" onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')} aria-expanded={panel === 'settings'}><Icon d="M4 6h9v2H4zM17 6h3v2h-3zM13 4h2v6h-2zM4 16h3v2H4zM11 16h9v2h-9zM8 14h2v6H8z" /><span>Tùy chỉnh</span></button>
-        <button type="button" onClick={() => setPanel(panel === 'songs' ? 'none' : 'songs')} aria-expanded={panel === 'songs'}><Icon d="M9 4l11-2v13.5a3 3 0 1 1-2-2.8V6.4L11 7.7v9.8a3 3 0 1 1-2-2.8z" /><span>Bài nhạc</span></button>
-      </footer>
+      {show && show in DOCK && <div className={`veil light${out ? ' out' : ''}`} onClick={close} />}
+      <Dock score={score} from={cfg.from} to={cfg.to} loop={cfg.loop} hidden={home} play={playing ? 'Tạm dừng' : state === 'idle' ? 'Phát' : 'Tiếp tục'} open={panel in DOCK ? (panel as DockPanel) : null}
+        keys={{ range, tempo: String(Math.round(bpm)), mode: cfg.mode === 'steady' ? 'Dẫn nhịp' : 'Nghe mẫu', sound: levels.sing.mute ? 'Không hát' : voiceOf(voice).name }}
+        unit={unit} onToggle={toggle} onStart={toA} onLoop={() => setCfg({ loop: !cfg.loop })} onSeek={seek} onOpen={openDock}>
+        {show && DOCK[show] && <Sheet title={DOCK[show]} kind="dock" out={out} at={at} onClose={close}>
+          {show === 'range' ? <RangeSheet score={score} cfg={cfg} setCfg={setCfg} onTap={() => { setPicking({ first: null }); close(); }} />
+            : show === 'tempo' ? <TempoSheet unit={unit} base={base / perBeat} scale={scale} setScale={setScale} />
+            : show === 'mode' ? <ModeSheet cfg={cfg} setCfg={setCfg} />
+            : <SoundSheet prefs={prefs} patch={patch} voice={`${voiceOf(voice).name}${global.voicePick === 'auto' ? ', tự chọn' : ''}`} noAccomp={!canAccomp} onLab={() => toLab('sound')} />}
+        </Sheet>}
+      </Dock>
 
       <input ref={fileInput} type="file" hidden accept=".musicxml,.xml,.mxl" data-testid="file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
-      {panel === 'songs' && <aside className="panel" aria-label="Bài nhạc">
-        <header><h2>{APP_NAME}</h2><button type="button" onClick={() => setPanel('none')}>Đóng</button></header>
-        <button type="button" className="wide" onClick={() => fileInput.current?.click()}>Mở tệp MusicXML</button>
-        <p className="hint">Đọc được .musicxml, .xml và .mxl. Bản nhạc chỉ nằm trên máy bạn.</p>
-        {CAN_SCAN ? <><button type="button" className="wide" onClick={() => { leave(); setScanFiles([]); setPanel('scan'); }}>Mở ảnh hoặc PDF bản in</button><p className="hint">Bản in được đọc ngay trên máy của bạn, không gửi đi đâu. Đọc xong là tập được ngay.</p>{scanned && <button type="button" className="wide ghost" onClick={() => { leave(); setPanel('review'); }}>Xem và sửa bản máy đọc</button>}</>
-          : <p className="hint">Muốn đọc ảnh hoặc PDF, hãy chạy app từ thư mục đầy đủ (DemKIANO.bat) trên máy tính có cài Audiveris.</p>}
-        {src.kind === 'tam' && <button type="button" className="wide" onClick={() => { setPanel('none'); void save(song); }}>Lưu “{score.title}” trên máy này</button>}
-        {saved.length > 0 && <><h3>Bài đã lưu trên máy</h3><ul className="songs mine">{saved.map((s) => <li key={s.key}><button type="button" aria-current={s.key === score.key} onClick={() => load(() => open(s.xml, { kind: 'luu' }))}><b>{s.title}</b><span>{s.source === 'anh' ? 'Đọc từ ảnh' : 'Từ tệp'}, lưu ngày {new Date(s.savedAt).toLocaleDateString('vi')}</span></button>
-          <button type="button" aria-label={`Xóa ${s.title}`} onClick={() => { if (asking !== s.key) { setAsking(s.key); return; } setAsking(''); void library.remove(s.key).then(reload); if (s.key === score.key) setSong((c) => ({ ...c, src: { kind: 'tam', from: s.source } })); if (global.last?.id === s.key) setGlobal((g) => ({ ...g, last: null })); }}>{asking === s.key ? 'Xóa thật?' : 'Xóa'}</button></li>)}</ul></>}
-        <h3>Bài mẫu tự viết</h3>
-        <ul className="songs">{SAMPLES.map((s) => <li key={s.id}><button type="button" aria-current={src.kind === 'mau' && s.id === src.id} onClick={() => load(() => openSample(s.id))}><b>{s.name}</b><span>{s.about}</span></button></li>)}</ul>
-        <button type="button" className="wide ghost" onClick={() => { leave(); setPanel('lab'); }}>Chọn và nghe thử giọng xướng âm</button>
-        <button type="button" className="wide ghost" onClick={() => setPanel('help')}>Trợ giúp và thêm vào màn hình chính</button>
-        <button type="button" className="wide ghost" onClick={goHome}>Về màn hình đầu</button>
-      </aside>}
-      {panel === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} sings={{ voice, shift, outside, total: midis.length, error: player.voiceError }} playing={playing} onStage={() => setPanel('stage')} onLab={() => { leave(); setPanel('lab'); }} onClose={() => setPanel('none')}
+      <Curtain key={`man-${stage.id}`} id={stage.id} open={!home} />
+      {home && <Home last={global.last} onTry={tryNow} onResume={() => { unlock(); void resume(); }} onHelp={() => setPanel('help')} onStage={() => setPanel('stage')} lib={lib} />}
+
+      {show && ['songs', 'settings', 'help', 'stage', 'lab'].includes(show) && <div className={`veil${out ? ' out' : ''}`} onClick={close} />}
+      {show === 'songs' && <Sheet title="Bài nhạc" kind="full" out={out} onClose={close} done="Đóng">
+        {src.kind === 'tam' && <button type="button" className="btn gold wide" onClick={() => { close(); void save(song); }}>Lưu “{score.title}” trên máy này</button>}
+        {scanned && <button type="button" className="btn wide" onClick={() => { leave(); setPanel('review'); }}><Icon n="pencil" />Xem và sửa bản máy đọc</button>}
+        <Library {...lib} />
+      </Sheet>}
+      {show === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} sings={{ voice, shift, outside, total: midis.length, error: player.voiceError }} playing={playing} out={out} tab={tab} onTab={setTab} onStage={() => setPanel('stage', 'settings')} onLab={() => toLab('settings')} onHelp={() => setPanel('help', 'settings')} onClose={close}
         onProfile={(id) => { const p = profileOf(id); patch((x) => ({ ...x, profile: id, levels: { ...x.levels, sing: { ...x.levels.sing, mute: !p.sing } }, cfg: { ...x.cfg, timbre: p.timbre, countMode: p.countMode } })); }}
         onPart={(i) => patch((x) => { const d = defaults(score, i, x.cfg.from, x.cfg.to); return { ...x, profile: d.profile, levels: { ...x.levels, sing: { ...x.levels.sing, mute: d.levels.sing.mute } }, cfg: { ...x.cfg, part: i, staff: 0, voice: '', singStaff: d.cfg.singStaff, timbre: d.cfg.timbre, countMode: d.cfg.countMode } }; })}
         onClear={() => { leave(); store.clear(); setSaved([]); setGlobal(GLOBAL); setSong({ score, src: src.kind === 'luu' ? { kind: 'tam', from: 'tep' } : src, prefs: defaults(score, 0, 0, score.measures.length - 1) }); library.clear().catch(() => setError({ text: 'Trình duyệt chưa cho xóa các bài đã lưu.', hint: 'Hãy đóng các tab khác của app rồi thử lại.' })); }} />}
-      {panel === 'scan' && ScanFlow && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><ScanFlow files={scanFiles} onClose={() => setPanel('none')} onUse={openScan} /></Suspense>}
-      {panel === 'review' && scan && Review && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><div className="scan"><Review input={scan.input} voicePick={global.voicePick} onBack={() => setPanel('none')} onUse={(xml, map, guess) => openScan({ ...scan.input, xml, map, guess }, true)} /></div></Suspense>}
-      {panel === 'help' && <Help onClose={() => setPanel('none')} />}
-      <Curtain key={`man-${stage.id}`} id={stage.id} open={!home} />
-      {home && <Home last={global.last} onTry={tryNow} onResume={() => { unlock(); void resume(); }} onOpen={() => { goPractice(); setPanel('songs'); }} onHelp={() => setPanel('help')} stage={stage.id} onStage={setStage} />}
-      {panel === 'stage' && <aside className="panel" aria-label="Sân khấu"><header><h2>Sân khấu</h2><button type="button" onClick={() => setPanel('settings')}>Xong</button></header><p className="hint">Chạm để đổi ngay, kể cả khi đang phát. Khuông nhạc luôn giữ nền sáng để dễ đọc.</p><StageGrid value={stage.id} onPick={setStage} /></aside>}
-      {panel === 'lab' && <VoiceLab pick={global.voicePick} auto={pickVoice(midis)} onPick={(voicePick) => setGlobal((g) => ({ ...g, voicePick }))} onClose={() => setPanel('none')} />}
+      {show === 'help' && <Help out={out} onClose={close} onBack={back === 'none' ? undefined : () => setPanel(back)} />}
+      {show === 'stage' && <Sheet title="Sân khấu" kind="full" out={out} onClose={close} onBack={back === 'none' ? undefined : () => setPanel(back)}><p className="hint">Chạm để đổi ngay, kể cả khi đang phát. Khuông nhạc luôn giữ nền sáng để dễ đọc.</p><StageGrid value={stage.id} onPick={setStage} /></Sheet>}
+      {show === 'lab' && <VoiceLab pick={global.voicePick} auto={pickVoice(midis)} out={out} onPick={(voicePick) => setGlobal((g) => ({ ...g, voicePick }))} onClose={close} onBack={() => setPanel(back)} />}
+      {panel === 'scan' && ScanFlow && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><ScanFlow files={scanFiles} onClose={close} onUse={openScan} /></Suspense>}
+      {panel === 'review' && scan && Review && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><div className="scan"><Review input={scan.input} voicePick={global.voicePick} onBack={close} onUse={(xml, map, guess) => openScan({ ...scan.input, xml, map, guess }, true)} /></div></Suspense>}
     </div>
   );
-}
-function Icon({ d }: { d: string }) { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="currentColor" /></svg>; }
-
-/** Ô số: gõ thoải mái, chỉ áp dụng khi rời ô hoặc nhấn Enter. */
-export function NumberBox({ value, min, max, label, onCommit }: { value: number; min: number; max: number; label: string; onCommit(v: number): void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => { if (draft !== null) { const v = Number(draft); if (draft.trim() && Number.isFinite(v)) onCommit(Math.min(max, Math.max(min, v))); setDraft(null); } };
-  return <input aria-label={label} inputMode="numeric" value={draft ?? String(value)} onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))} onFocus={(e) => e.target.select()} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setDraft(null); }} />;
 }

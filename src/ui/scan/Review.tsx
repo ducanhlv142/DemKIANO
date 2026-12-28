@@ -11,6 +11,7 @@ import type { Score } from '../../model/types';
 import { Session } from '../../playback/session';
 import { createOsmd, readLayout, type Layout } from '../scoreLayout';
 import type { FinalPage } from './pages';
+import { Icon } from '../icons';
 import { missingOf } from './notice';
 
 export interface ReviewInput { xml: string; title: string; map: (ScanMeasure | null)[]; info: ScanInfo; pages: FinalPage[]; missed: { page: number; x: number; y: number; w: number; h: number }[]; lost: ScanMeasure[]; /** Chỗ app tự đoán ở từng ô */ guess?: (Guess | null)[]; /** Số chỉ nhịp app tự suy vì bản in không đọc được */ time?: string | null }
@@ -28,6 +29,7 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
   const [whole, setWhole] = useState(false), [title, setTitle] = useState(input.title), [msg, setMsg] = useState('');
   const [time, setTime] = useState(''), [guide, setGuide] = useState(true), [sound, setSound] = useState<'' | 'dung' | 'phat'>('');
   const audio = useRef<HTMLAudioElement | null>(null), url = useRef('');
+  const [leave, setLeave] = useState(false);
   const reup = useRef<HTMLInputElement>(null);
   const { score, error } = useMemo(() => parse(snap.xml), [snap.xml]);
   const ed = useMemo(() => new XmlEditor(snap.xml), [snap.xml]);
@@ -104,16 +106,14 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
 
   return <div className="review">
     <div className="rtop">
-      <button type="button" onClick={onBack}>{past.length ? 'Thoát, bỏ phần vừa sửa' : 'Quay lại'}</button>
+      {leave ? <><b>Bỏ phần vừa sửa?</b><button type="button" className="btn small bad" onClick={onBack}>Bỏ và thoát</button><button type="button" className="btn small" onClick={() => setLeave(false)}>Sửa tiếp</button></> : <><button type="button" className="round" aria-label="Quay lại" onClick={() => (past.length ? setLeave(true) : onBack())}><Icon n="back" /></button>
       <input aria-label="Tên bài" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Tên bài" />
-      <span className="rstat" role="status" data-testid="left">{warnCount ? `${n} ô, ${warnCount} ô nghi sai` : `${n} ô, không có ô nghi sai`}</span>
-      
-      <button type="button" className="go" disabled={!score} onClick={() => onUse(save(), snap.map.map((x, i) => (x && (snap.ok[i] || snap.edited[i]) ? { ...x, doubt: null } : x)), snap.guess)}>Dùng bản này để tập</button>
+      <button type="button" className="round" aria-label="Hoàn tác" onClick={undo} disabled={!past.length}><Icon n="undo" /></button></>}
     </div>
     {missing.length > 0 && <div className="gap" role="note"><div><b>{missing.join('. ')}.</b> Bấm "Cả trang" để xem chỗ khoanh đỏ. Bạn có thể thêm ô còn thiếu, hoặc sửa trong MuseScore rồi nhập lại.</div></div>}
     <div className="rbody">
       <section className="orig" aria-label="Bản gốc">
-        <h3>Bản gốc <button type="button" aria-pressed={whole} onClick={() => setWhole(!whole)}>Cả trang</button></h3>
+        <h3>Bản gốc <button type="button" className="chip" aria-pressed={whole} onClick={() => setWhole(!whole)}>Cả trang</button></h3>
         {whole || !loc ? <WholePages pages={pages} info={info} missed={missed} map={snap.map} cur={m} onPick={go} />
           : <Strip page={pages[loc.page]!} sys={info.systems[loc.system]!} map={snap.map} a={line.a} b={line.b} cur={m} doubts={doubts} guess={snap.guess} ok={snap.ok} onPick={go} name={name} />}
       </section>
@@ -121,35 +121,34 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
         {score ? <Engraved score={score} a={line.a} b={line.b} cur={m} sel={{ part: P, el: si }} doubts={doubts} ok={snap.ok} onPick={go} onNote={(i, p, el) => { setCur(i); setPart(p); setSel(el); }} /> : <p role="alert">Chưa vẽ được bản này: {error} Bạn có thể hoàn tác hoặc nhập lại bản đã chỉnh.</p>}
       </section>
       <section className="fix" aria-label="Sửa ô">
-        <div className="rnav"><button type="button" onClick={() => go(m - 1)} disabled={!m}>Ô trước</button><strong data-testid="cur">Ô {name(m)}{snap.ok[m] ? ' · đã xem' : ''}</strong><button type="button" onClick={() => go(m + 1)} disabled={m >= n - 1}>Ô sau</button></div>
+        <div className="rnav"><button type="button" className="round" aria-label="Ô trước" onClick={() => go(m - 1)} disabled={!m}><Icon n="back" /></button><strong data-testid="cur">Ô {name(m)}{snap.ok[m] ? ' · đã xem' : ''}</strong><button type="button" onClick={() => go(m + 1)} disabled={m >= n - 1} className="round" aria-label="Ô sau"><Icon n="next" /></button></div>
         {doubts[m]!.length > 0 && <ul className="doubt" data-testid="doubt">{doubts[m]!.map((d) => <li key={d}>{d}</li>)}</ul>}
-        {snap.guess[m] && <div className="guess" data-testid="guess"><p><b>App tự đoán:</b> {snap.guess[m].text.join('; ')}.</p><button type="button" onClick={unguess}>Trả lại như máy đọc</button></div>}
+        {snap.guess[m] && <div className="guess" data-testid="guess"><p><b>App tự đoán:</b> {snap.guess[m].text.join('; ')}.</p><button type="button" className="btn small" onClick={unguess}>Trả lại như máy đọc</button></div>}
         <div className="acts">{sound ? <button type="button" onClick={hush}>{sound === 'dung' ? 'Đang dựng tiếng, bấm để thôi' : 'Dừng nghe'}</button> : <><button type="button" onClick={() => void listen(m, m)}>Nghe ô này</button><button type="button" onClick={() => void listen(line.a, line.b)}>Nghe cả dòng</button><button type="button" onClick={() => void listen(m, n - 1)}>Nghe từ đây tới hết</button></>}
           <label className="keep"><input type="checkbox" checked={guide} onChange={(e) => { setGuide(e.target.checked); hush(); }} /> Có đếm và đọc nốt</label></div>
-        <div className="acts">
-          <button type="button" className="yes" onClick={approve}>Ô này đúng</button></div>
+        <button type="button" className="btn yes" onClick={approve}><Icon n="check" />Ô này đúng</button>
         {msg && <p className="hint" role="status">{msg}</p>}
         {score && <>
           {score.parts.length > 1 && <label className="row"><span>Bè đang sửa</span><select value={P} onChange={(e) => { setPart(Number(e.target.value)); setSel(0); }}>{score.parts.map((x) => <option key={x.index} value={x.index}>{x.name}</option>)}</select></label>}
           <div className="chips" role="listbox" aria-label="Các nốt trong ô">{items.map((x, i) => <button key={x.el} type="button" role="option" aria-selected={i === si} className={x.chord ? 'chord' : ''} onClick={() => setSel(i)}>{(i === 0 || items[i - 1]!.staff !== x.staff) && score.parts[P]!.staves > 1 && <em>Khuông {x.staff}</em>}<b>{x.label}</b>{!x.chord && <span>{x.length}</span>}</button>)}</div>
           {it && <div className="tools">
-            <div><button type="button" disabled={!it.pitched} onClick={() => edit((e) => e.shift(P, m, si, 1))}>Lên bậc</button><button type="button" disabled={!it.pitched} onClick={() => edit((e) => e.shift(P, m, si, -1))}>Xuống bậc</button>
+            <h4>Cao độ</h4><div><button type="button" disabled={!it.pitched} onClick={() => edit((e) => e.shift(P, m, si, 1))}>Lên bậc</button><button type="button" disabled={!it.pitched} onClick={() => edit((e) => e.shift(P, m, si, -1))}>Xuống bậc</button>
               {([[1, '♯'], [0, '♮'], [-1, '♭']] as const).map(([a, s]) => <button key={s} type="button" disabled={!it.pitched} aria-label={a > 0 ? 'Thăng' : a < 0 ? 'Giáng' : 'Bình'} onClick={() => edit((e) => e.alter(P, m, si, a))}>{s}</button>)}</div>
-            <div>{LENGTHS.slice(0, 5).map((l) => <button key={l.type} type="button" aria-pressed={it.type === l.type} onClick={() => setLen(l.q, 0, false)}>{l.name}</button>)}<button type="button" aria-pressed={it.dots > 0} onClick={() => setLen(q, it.dots ? 0 : 1, false)}>chấm</button><button type="button" aria-pressed={it.triplet} onClick={() => setLen(q, 0, !it.triplet)}>chùm 3</button></div>
-            <div><button type="button" onClick={() => edit((e) => e.insertAfter(P, m, si))}>Thêm nốt sau</button><button type="button" disabled={!it.pitched} onClick={() => edit((e) => e.addChord(P, m, si))}>Thêm vào hợp âm</button><button type="button" onClick={() => edit((e) => e.toggleRest(P, m, si))}>{it.rest ? 'Đổi thành nốt' : 'Đổi thành lặng'}</button><button type="button" onClick={() => { edit((e) => e.remove(P, m, si)); setSel(Math.max(0, si - 1)); }}>Xóa nốt</button></div>
+            <h4>Trường độ</h4><div>{LENGTHS.slice(0, 5).map((l) => <button key={l.type} type="button" aria-pressed={it.type === l.type} onClick={() => setLen(l.q, 0, false)}>{l.name}</button>)}<button type="button" aria-pressed={it.dots > 0} onClick={() => setLen(q, it.dots ? 0 : 1, false)}>chấm</button><button type="button" aria-pressed={it.triplet} onClick={() => setLen(q, 0, !it.triplet)}>chùm 3</button></div>
+            <h4>Nốt đang chọn</h4><div><button type="button" onClick={() => edit((e) => e.insertAfter(P, m, si))}>Thêm nốt sau</button><button type="button" disabled={!it.pitched} onClick={() => edit((e) => e.addChord(P, m, si))}>Thêm vào hợp âm</button><button type="button" onClick={() => edit((e) => e.toggleRest(P, m, si))}>{it.rest ? 'Đổi thành nốt' : 'Đổi thành lặng'}</button><button type="button" onClick={() => { edit((e) => e.remove(P, m, si)); setSel(Math.max(0, si - 1)); }}>Xóa nốt</button></div>
           </div>}
         </>}
-        <div className="acts"><button type="button" onClick={undo} disabled={!past.length}>Hoàn tác</button></div>
-        <details><summary>Sửa cả ô, cả bè và nhập lại bản đã chỉnh</summary>
+        <details><summary>Sửa cả ô, cả bè và nhập lại bản đã chỉnh<Icon n="down" /></summary>
           <div className="acts"><button type="button" onClick={addMeasure}>Thêm ô trống sau ô này</button><button type="button" onClick={delMeasure} disabled={n < 2}>Xóa ô này</button></div>
           <label className="row"><span>Số chỉ nhịp từ ô này</span><select value={time} onChange={(e) => { const [a, b] = e.target.value.split('/').map(Number); setTime(''); if (a && b) editAll(m, (x) => x.setTime(m, a, b)); }}><option value="">{score?.measures[m]?.time.label ?? 'Chọn'}</option>{['2/4', '3/4', '4/4', '2/2', '3/8', '6/8', '9/8', '12/8'].map((t) => <option key={t}>{t}</option>)}</select></label>
-          {score && Array.from({ length: score.parts[P]!.staves }, (_, s) => <div className="row" key={s}><span>Cả khuông {s + 1}<small>Khóa Sol guitar có số 8 nhỏ bên dưới thì hạ một quãng tám</small></span><span className="pair"><button type="button" onClick={() => editAll(0, (e) => e.octave(P, s + 1, -1))}>Hạ quãng 8</button><button type="button" onClick={() => editAll(0, (e) => e.octave(P, s + 1, 1))}>Nâng quãng 8</button></span></div>)}
+          {score && Array.from({ length: score.parts[P]!.staves }, (_, s) => <div className="row col" key={s}><span>Cả khuông {s + 1}<small>Khóa Sol guitar có số 8 nhỏ bên dưới thì hạ một quãng tám</small></span><span className="acts"><button type="button" onClick={() => editAll(0, (e) => e.octave(P, s + 1, -1))}>Hạ quãng 8</button><button type="button" onClick={() => editAll(0, (e) => e.octave(P, s + 1, 1))}>Nâng quãng 8</button></span></div>)}
           <p className="hint">Bản sai nhiều thì sửa trong MuseScore sẽ nhanh hơn: tải MusicXML về, chỉnh, xuất lại rồi nhập lại vào đây.</p>
           <div className="acts"><button type="button" onClick={download}>Tải MusicXML</button><button type="button" onClick={() => reup.current?.click()}>Nhập lại bản đã chỉnh</button></div>
           <input ref={reup} type="file" hidden data-testid="reup" accept=".musicxml,.xml,.mxl" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void replace(f); }} />
         </details>
       </section>
     </div>
+    <div className="rfoot"><span role="status" data-testid="left">{warnCount ? `${n} ô, ${warnCount} ô nghi sai` : `${n} ô, không có ô nghi sai`}</span><button type="button" className="btn gold" disabled={!score} onClick={() => onUse(save(), snap.map.map((x, i) => (x && (snap.ok[i] || snap.edited[i]) ? { ...x, doubt: null } : x)), snap.guess)}>Dùng bản này để tập</button></div>
   </div>;
 }
 

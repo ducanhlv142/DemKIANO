@@ -6,6 +6,7 @@ import { mergeParts } from '../../importer/merge';
 import { matchMeasures, missedStaves, parseOmr } from '../../importer/omr';
 import { cancelJob, jobFile, omrStatus, pollJob, startJob, type OmrStatus } from './api';
 import { browserOmr, diedLastTime, linesToInfo, readInBrowser, type BrowserOmr } from './browser';
+import { Icon } from '../icons';
 import { PagePrep } from './PagePrep';
 import { finalPage, grayOf, readPages, type FinalPage, type ScanPage } from './pages';
 import type { ReviewInput } from './Review';
@@ -63,18 +64,19 @@ export function ScanFlow({ files, onUse, onClose }: { files: File[]; /** Nơi nh
   const canRun = status !== 'wait' && (!!own || (!!status?.found && !status.tooOld));
 
   return <div className="scan" role="dialog" aria-label="Nhập ảnh hoặc PDF">
-    <div className="rtop"><button type="button" onClick={onClose}>Đóng</button><h2>Nhập ảnh hoặc PDF bản in</h2>{stage.k === 'pages' && <button type="button" className="go" disabled={!pages.length || !canRun || !!busy} onClick={() => void run()}>Nhận dạng {pages.length > 1 ? `${pages.length} trang` : ''}</button>}</div>
-    {err && <p className="gap" role="alert">{err}</p>}
-    {stage.k === 'run' && <div className="center"><p role="status">{stage.text}</p><progress value={stage.p} max={1} /><p className="hint">{own ? 'Thường mất khoảng nửa phút đến hai phút mỗi trang. Giữ trang này mở và đừng khóa màn hình. Bản nhạc không rời máy bạn.' : 'Thường mất 10–60 giây mỗi trang. Mọi việc chạy trên máy tính này.'}</p><button type="button" onClick={stop}>Dừng</button></div>}
-    {stage.k === 'pick' && <div className="center"><p>Máy đọc được {stage.list.length} phần nhưng số bè hoặc số khuông khác nhau, nên app chưa nối thành một bài được. Chọn phần muốn tập:</p>{stage.list.map((x) => <button key={x.title} type="button" onClick={() => hand(x)}>{x.title} ({x.map.length} ô)</button>)}</div>}
+    <div className="rtop"><button type="button" className="round" aria-label="Đóng" onClick={onClose}><Icon n="close" /></button><h2>Ảnh hoặc PDF</h2></div>
+    {err && <p className="gap bad" role="alert">{err}</p>}
+    {stage.k === 'run' && <div className="center run"><i className="reading" aria-hidden="true"><i /></i><p role="status"><b>{stage.text}</b></p><progress value={stage.p} max={1} /><p className="hint">{own ? 'Thường mất khoảng nửa phút đến hai phút mỗi trang. Giữ trang này mở và đừng khóa màn hình. Bản nhạc không rời máy bạn.' : 'Thường mất 10–60 giây mỗi trang. Mọi việc chạy trên máy tính này.'}</p><button type="button" className="btn" onClick={stop}>Dừng</button></div>}
+    {stage.k === 'pick' && <div className="center"><p>Máy đọc được {stage.list.length} phần nhưng số bè hoặc số khuông khác nhau, nên app chưa nối thành một bài được. Chọn phần muốn tập:</p>{stage.list.map((x) => <button key={x.title} type="button" className="btn wide" onClick={() => hand(x)}>{x.title} ({x.map.length} ô)</button>)}</div>}
     {stage.k === 'pages' && <div className="pages">
       {own && died && <p className="gap" role="note">Lần trước trang bị tắt khi đang đọc, có thể vì máy hết bộ nhớ. Hãy đóng các tab khác và đọc từng trang một.</p>}
-      {own && own.need > 0 && <p className="hint" style={{ padding: "0 12px" }} data-testid="modelsize">Lần đầu, app tải bộ đọc bản nhạc khoảng {Math.round(own.need / 1e6)} MB rồi giữ lại trên máy. Nên dùng Wi-Fi.</p>}
+      {own && own.need > 0 && <p className="gap" data-testid="modelsize">Lần đầu, app tải bộ đọc bản nhạc khoảng {Math.round(own.need / 1e6)} MB rồi giữ lại trên máy. Nên dùng Wi-Fi.</p>}
       {status !== 'wait' && !canRun && <ServiceHelp status={status} onRetry={check} />}
-      <div className="ptabs">{pages.map((p, i) => <button key={p.id} type="button" aria-pressed={p === cur} onClick={() => setAt(i)} title={p.name}>Trang {i + 1}</button>)}
-        <button type="button" onClick={() => pick.current?.click()}>{pages.length ? 'Thêm trang' : 'Chọn ảnh hoặc PDF'}</button>{cur && <button type="button" onClick={() => { setPages(pages.filter((p) => p !== cur)); setAt(0); }}>Bỏ trang này</button>}{busy && <span role="status">{busy}</span>}</div>
-      {cur ? <PagePrep key={cur.id} page={cur} onChange={(c) => setPages((x) => x.map((p) => (p.id === cur.id ? { ...p, ...c } : p)))} />
-        : <div className="center"><p>JPG, PNG hoặc PDF của bản nhạc <b>in</b>, rõ nét, chụp thẳng và đủ sáng. Tốt nhất là quét 300 DPI.</p><p className="hint">Chưa đọc được bản viết tay. {own ? 'Chưa đọc được trống và TAB.' : 'Trống và TAB thường sai nhiều.'} Đọc xong là tập được ngay; ô nào máy nghi sai, app sẽ báo để bạn xem nếu muốn.</p></div>}
+      {cur && <div className="ptabs">{pages.map((p, i) => <button key={p.id} type="button" className="chip" aria-pressed={p === cur} onClick={() => setAt(i)} title={p.name}>Trang {i + 1}</button>)}
+        <button type="button" className="chip" onClick={() => pick.current?.click()}><Icon n="plus" />Thêm trang</button></div>}
+      {cur ? <PagePrep key={cur.id} page={cur} onChange={(c) => setPages((x) => x.map((p) => (p.id === cur.id ? { ...p, ...c } : p)))} onRemove={() => { setPages(pages.filter((p) => p !== cur)); setAt(0); }} />
+        : <div className="center"><button type="button" className="dropbox" onClick={() => pick.current?.click()}><Icon n="photo" /><b>Chọn ảnh hoặc PDF</b><span>Bản nhạc in, chụp thẳng, đủ sáng và rõ nét</span></button><p className="hint">Chưa đọc được bản viết tay. {own ? 'Chưa đọc được trống và TAB.' : 'Trống và TAB thường sai nhiều.'} Đọc xong là tập được ngay; ô nào máy nghi sai, app sẽ báo để bạn xem nếu muốn.</p></div>}
+      {(cur || busy) && <div className="rfoot"><span role="status">{busy || `${pages.length} trang, khung sáng là phần sẽ đọc`}</span><button type="button" className="btn gold" disabled={!cur || !canRun || !!busy} onClick={() => void run()}>Nhận dạng {pages.length > 1 ? `${pages.length} trang` : ''}</button></div>}
       <input ref={pick} type="file" hidden multiple data-testid="scanfile" accept="image/*,application/pdf,.pdf" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void add(f); }} />
     </div>}
   </div>;
@@ -82,5 +84,5 @@ export function ScanFlow({ files, onUse, onClose }: { files: File[]; /** Nơi nh
 function ServiceHelp({ status, onRetry }: { status: OmrStatus | null; onRetry(): void }) {
   return <div className="gap" role="note"><div>{!status ? <><b>Cần mở app từ dịch vụ trên máy tính để đọc ảnh.</b> Trên Windows, bấm đúp <code>DemKIANO.bat</code> rồi dùng trang vừa mở. Cách khác cho mọi máy: mở ảnh bằng <a href="https://github.com/Audiveris/audiveris/releases" target="_blank" rel="noreferrer">Audiveris</a>, sửa nốt sai, xuất MusicXML rồi mở tệp đó ở mục Bài nhạc.</>
     : status.tooOld ? <><b>Audiveris {status.version} quá cũ.</b> Hãy cài bản {status.tested}.</>
-    : <><b>Chưa thấy Audiveris trên máy.</b> Đây là phần mềm miễn phí (giấy phép AGPL) do bạn tự cài: tải bản {status.tested} tại <a href="https://github.com/Audiveris/audiveris/releases" target="_blank" rel="noreferrer">trang phát hành Audiveris</a>.</>}</div><button type="button" onClick={onRetry}>Kiểm tra lại</button></div>;
+    : <><b>Chưa thấy Audiveris trên máy.</b> Đây là phần mềm miễn phí (giấy phép AGPL) do bạn tự cài: tải bản {status.tested} tại <a href="https://github.com/Audiveris/audiveris/releases" target="_blank" rel="noreferrer">trang phát hành Audiveris</a>.</>}</div><button type="button" className="btn small" onClick={onRetry}>Kiểm tra lại</button></div>;
 }

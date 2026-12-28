@@ -31,7 +31,7 @@ export function ScoreView({ score, from, to, pickFirst, soloPart, zoom, onLayout
         if (loaded.current !== score) { onLayout(null, scroller.current!); await o.load(score.xml); loaded.current = score; }
         if (dead) return;
         o.Sheet.Instruments.forEach((ins, i) => { ins.Visible = soloPart === null || soloPart === i; });
-        o.zoom = zoom * Math.min(1.15, Math.max(0.72, size.w / 900));
+        o.zoom = zoom * Math.min(1.3, Math.max(0.72, size.w / 900));
         o.render();
         const l = readLayout(o, score, host.current!);
         setLayout({ score, l }); onLayout(l, scroller.current!);

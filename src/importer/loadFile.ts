@@ -63,6 +63,6 @@ export function parseXml(text: string, what = 'tệp'): Document {
   const clean = text.replace(/^\uFEFF/, '').replace(/<!DOCTYPE[^>[]*(\[[^\]]*\])?[^>]*>/i, '');
   const doc = new DOMParser().parseFromString(clean, 'application/xml');
   const err = doc.getElementsByTagName('parsererror')[0];
-  if (err) throw new ImportError(`XML trong ${what} bị lỗi cú pháp.`, (err.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160));
+  if (err) throw new ImportError(`XML trong ${what} bị lỗi cú pháp.`, 'Tệp có thể chưa tải đủ hoặc đã bị sửa hỏng. Hãy tải hoặc xuất lại tệp rồi mở lần nữa.');
   return doc;
 }
