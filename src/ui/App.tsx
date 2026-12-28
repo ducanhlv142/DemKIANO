@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { APP_NAME, SPEED } from '../config';
 import { pickVoice, VERIFIED } from '../audio/bank';
 import type { Levels } from '../audio/mixer';
@@ -13,9 +13,14 @@ import { SAMPLES } from './samples';
 import { ScoreView } from './ScoreView';
 import type { Layout } from './scoreLayout';
 import { Settings } from './Settings';
-import { store, type GlobalPrefs, type SongPrefs } from './storage';
+import { kept, store, type GlobalPrefs, type SongPrefs } from './storage';
 import { usePlayer } from './usePlayer';
 import { VoiceLab } from './VoiceLab';
+
+// Bản một tệp HTML không có dịch vụ local đi kèm nên không mang theo phần đọc ảnh.
+const CAN_SCAN = import.meta.env.MODE !== 'single';
+const ScanFlow = import.meta.env.MODE !== 'single' ? lazy(() => import('./scan/ScanFlow').then((m) => ({ default: m.ScanFlow }))) : null;
+const isScan = (f: File) => /^image\/|pdf$/.test(f.type) || /\.(pdf|png|jpe?g|webp|hei[cf])$/i.test(f.name);
 
 const LEVELS: Levels = { click: { vol: 0.75, mute: false }, count: { vol: 0.85, mute: false }, sing: { vol: 0.8, mute: false }, model: { vol: 0.55, mute: false }, accomp: { vol: 0.5, mute: false } };
 const GLOBAL: GlobalPrefs = { offsetMs: 0, keys: { toggle: 'Space', toA: 'KeyA', slower: 'Minus', faster: 'Equal' }, lastSample: 'sao-vao-lai', scrollLock: false };
@@ -40,11 +45,12 @@ function open(xml: string, from?: number, to?: number): Song {
 
 export function App() {
   const [global, setGlobal] = useState<GlobalPrefs>(() => ({ ...GLOBAL, ...store.get<GlobalPrefs>('chung') }));
-  const [song, setSong] = useState<Song>(() => { const s = SAMPLES.find((x) => x.id === global.lastSample) ?? SAMPLES[0]!; return open(s.xml, s.from, s.to); });
+  const [song, setSong] = useState<Song>(() => { const k = kept.list().find((x) => `anh:${x.title}` === global.lastSample); if (k) try { return open(k.xml); } catch { /* bản lưu hỏng thì mở bài mẫu */ } const s = SAMPLES.find((x) => x.id === global.lastSample) ?? SAMPLES[0]!; return open(s.xml, s.from, s.to); });
   const [error, setError] = useState<{ text: string; hint?: string } | null>(null);
-  const [panel, setPanel] = useState<'none' | 'songs' | 'settings' | 'lab'>('none');
+  const [panel, setPanel] = useState<'none' | 'songs' | 'settings' | 'lab' | 'scan'>('none');
   const [picking, setPicking] = useState<null | { first: number | null }>(null);
   const [drag, setDrag] = useState(false);
+  const [scanFiles, setScanFiles] = useState<File[]>([]), [mine, setMine] = useState(kept.list);
   const { score, prefs } = song;
   const { cfg, scale, levels } = prefs;
   const overlay = useRef<HTMLDivElement>(null), hud = useRef<HTMLDivElement>(null), fileInput = useRef<HTMLInputElement>(null);
@@ -66,7 +72,11 @@ export function App() {
     try { const s = make(); stop(); setSong(s); setError(null); setPicking(null); setPanel('none'); return true; }
     catch (e) { setPanel('none'); setError(e instanceof ImportError ? { text: e.message, hint: e.hint } : { text: `Không đọc được tệp: ${e instanceof Error ? e.message : String(e)}` }); return false; }
   }, [stop]);
-  const importFile = useCallback(async (f: File) => { const b = new Uint8Array(await f.arrayBuffer()); load(() => open(extractXml(b, f.name))); }, [load]);
+  const keep = (xml: string) => {
+    const title = parseScore(xml).title, ok = kept.add(title, xml); setMine(kept.list()); setGlobal((g) => ({ ...g, lastSample: `anh:${title}` }));
+    if (!ok) setError({ text: 'Trình duyệt không còn chỗ để giữ bài này cho lần sau.', hint: 'Bạn vẫn tập được ngay bây giờ. Lần sau hãy bấm "Tải MusicXML" ở màn hình duyệt để giữ tệp.' });
+  };
+  const importFile = useCallback(async (f: File) => { if (CAN_SCAN && isScan(f)) { stop(); setError(null); setScanFiles([f]); setPanel('scan'); return; } const b = new Uint8Array(await f.arrayBuffer()); load(() => open(extractXml(b, f.name))); }, [load, stop]);
 
   const onLayout = useCallback((l: Layout | null, sc: HTMLElement) => painter.setLayout(l, sc), [painter]);
   const onViewError = useCallback((text: string) => setError({ text }), []);
@@ -79,7 +89,7 @@ export function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || t.closest('input,select,textarea,[data-keycap]')) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || t.closest('input,select,textarea,[data-keycap],.scan')) return;
       const act = Object.entries(global.keys).find(([, code]) => code === e.code)?.[0];
       if (!act) return;
       e.preventDefault();
@@ -119,7 +129,7 @@ export function App() {
         {state === 'interrupted' && <div className="toast" role="status">Đã tạm dừng vì ứng dụng bị gián đoạn. Bấm Tiếp tục để đếm lại một ô rồi chơi từ ô đang dở.</div>}
         {error && <div className="toast bad" role="alert"><div><b>{error.text}</b>{error.hint && <p>{error.hint}</p>}</div><button type="button" onClick={() => setError(null)}>Đóng</button></div>}
         {notes.length > 0 && !error && !picking && !playing && state !== 'interrupted' && <details className="notes" data-testid="notes"><summary>{notes.length} điều cần biết trước khi phát</summary><ul>{notes.map((n) => <li key={n}>{n}</li>)}</ul></details>}
-        {drag && <div className="drop">Thả tệp .musicxml, .xml hoặc .mxl vào đây</div>}
+        {drag && <div className="drop">Thả tệp .musicxml, .xml, .mxl{CAN_SCAN ? ', ảnh hoặc PDF' : ''} vào đây</div>}
       </main>
 
       <footer>
@@ -145,7 +155,10 @@ export function App() {
       {panel === 'songs' && <aside className="panel" aria-label="Bài nhạc">
         <header><h2>{APP_NAME}</h2><button type="button" onClick={() => setPanel('none')}>Đóng</button></header>
         <button type="button" className="wide" onClick={() => fileInput.current?.click()}>Mở tệp MusicXML</button>
-        <p className="hint">Đọc được .musicxml, .xml và .mxl. Bản nhạc chỉ nằm trên máy bạn. Có ảnh hoặc PDF thì mở bằng Audiveris, kiểm tra nốt, xuất MusicXML rồi nhập vào đây.</p>
+        <p className="hint">Đọc được .musicxml, .xml và .mxl. Bản nhạc chỉ nằm trên máy bạn.</p>
+        {CAN_SCAN ? <><button type="button" className="wide" onClick={() => { stop(); setScanFiles([]); setPanel('scan'); }}>Mở ảnh hoặc PDF bản in</button><p className="hint">Audiveris đọc bản in ngay trên máy tính của bạn, rồi bạn duyệt từng ô trước khi tập.</p></>
+          : <p className="hint">Muốn đọc ảnh hoặc PDF, hãy chạy app từ thư mục đầy đủ (KUVKO-doc-anh.cmd) trên máy tính có cài Audiveris.</p>}
+        {mine.length > 0 && <><h3>Bài đã duyệt từ ảnh</h3><ul className="songs mine">{mine.map((s) => <li key={s.title}><button type="button" aria-current={s.title === score.title} onClick={() => { if (load(() => open(s.xml))) setGlobal((g) => ({ ...g, lastSample: `anh:${s.title}` })); }}><b>{s.title}</b></button><button type="button" aria-label={`Xóa ${s.title}`} onClick={() => { kept.remove(s.title); setMine(kept.list()); }}>Xóa</button></li>)}</ul></>}
         <h3>Bài mẫu tự viết</h3>
         <ul className="songs">{SAMPLES.map((s) => <li key={s.id}><button type="button" aria-current={s.name === score.title} onClick={() => { if (load(() => open(s.xml, s.from, s.to))) setGlobal((g) => ({ ...g, lastSample: s.id })); }}><b>{s.name}</b><span>{s.about}</span></button></li>)}</ul>
         <button type="button" className="wide ghost" onClick={() => { stop(); setPanel('lab'); }}>Thử giọng xướng âm</button>
@@ -153,7 +166,8 @@ export function App() {
       {panel === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} onClose={() => setPanel('none')}
         onProfile={(id) => { const p = profileOf(id); patch((x) => ({ ...x, profile: id, levels: { ...x.levels, sing: { ...x.levels.sing, mute: !p.sing } }, cfg: { ...x.cfg, timbre: p.timbre, countMode: p.countMode } })); }}
         onPart={(i) => patch((x) => { const d = defaults(score, i, x.cfg.from, x.cfg.to); return { ...x, profile: d.profile, levels: { ...x.levels, sing: { ...x.levels.sing, mute: d.levels.sing.mute } }, cfg: { ...x.cfg, part: i, staff: 0, voice: '', singStaff: d.cfg.singStaff, timbre: d.cfg.timbre, countMode: d.cfg.countMode } }; })}
-        onClear={() => { stop(); store.clear(); setGlobal(GLOBAL); setSong({ score, prefs: defaults(score, 0, 0, score.measures.length - 1) }); }} />}
+        onClear={() => { stop(); store.clear(); setMine([]); setGlobal(GLOBAL); setSong({ score, prefs: defaults(score, 0, 0, score.measures.length - 1) }); }} />}
+      {panel === 'scan' && ScanFlow && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><ScanFlow files={scanFiles} onClose={() => setPanel('none')} onUse={(xml) => { if (load(() => open(xml))) keep(xml); }} /></Suspense>}
       {panel === 'lab' && <VoiceLab onClose={() => setPanel('none')} />}
     </div>
   );

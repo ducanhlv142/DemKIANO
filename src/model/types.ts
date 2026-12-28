@@ -10,6 +10,8 @@ export interface ScoreNote {
   staff: number;
   voice: string;
   measure: number;
+  /** Thứ tự thẻ <note> trong ô của bè, để sửa đúng chỗ trong XML */
+  el: number;
   /** Vị trí tính từ đầu ô, đơn vị nốt đen */
   onset: Frac;
   dur: Frac;

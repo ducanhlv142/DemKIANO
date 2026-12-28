@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ImportError, extractXml } from '../../importer/loadFile';
+import { matchMeasures, missedStaves, parseOmr } from '../../importer/omr';
+import { cancelJob, jobFile, omrStatus, pollJob, startJob, type OmrStatus } from './api';
+import { PagePrep } from './PagePrep';
+import { finalPage, grayOf, readPages, type FinalPage, type ScanPage } from './pages';
+import { Review, type ReviewInput } from './Review';
+
+type Stage = { k: 'pages' } | { k: 'run'; text: string; p: number } | { k: 'pick'; list: ReviewInput[] } | { k: 'review'; input: ReviewInput };
+const numbers = (xml: string) => [...(new DOMParser().parseFromString(xml.replace(/<!DOCTYPE[^>]*>/i, ''), 'application/xml').querySelector('part')?.querySelectorAll('measure') ?? [])].map((m) => m.getAttribute('number') ?? '');
+const say = (e: unknown) => (e instanceof ImportError && e.hint ? `${e.message} ${e.hint}` : e instanceof Error ? e.message : String(e));
+
+export function ScanFlow({ files, onUse, onClose }: { files: File[]; onUse(xml: string): void; onClose(): void }) {
+  const [status, setStatus] = useState<OmrStatus | null | 'wait'>('wait');
+  const [pages, setPages] = useState<ScanPage[]>([]), [at, setAt] = useState(0), [stage, setStage] = useState<Stage>({ k: 'pages' }), [err, setErr] = useState(''), [busy, setBusy] = useState('');
+  const pick = useRef<HTMLInputElement>(null), job = useRef<string | null>(null), alive = useRef(true), urls = useRef<FinalPage[]>([]), first = useRef(files);
+  const check = useCallback(() => void omrStatus().then((s) => { if (alive.current) setStatus(s); }), []);
+  const add = useCallback(async (fs: File[]) => {
+    setErr('');
+    for (const f of fs) try { setBusy(`Đang mở ${f.name}`); const p = await readPages(f, setBusy); if (!alive.current) return; setPages((x) => [...x, ...p].slice(0, 40)); } catch (e) { setErr(say(e)); }
+    setBusy('');
+  }, []);
+  const free = () => { urls.current.forEach((p) => URL.revokeObjectURL(p.url)); urls.current = []; };
+  useEffect(() => { alive.current = true; check(); const f = first.current; first.current = []; if (f.length) void add(f); return () => { alive.current = false; if (job.current) void cancelJob(job.current); free(); }; }, [add, check]);
+
+  const run = async () => {
+    setErr(''); setStage({ k: 'run', text: 'Đang chuẩn bị ảnh', p: 0 }); free();
+    try {
+      const fin: FinalPage[] = []; for (const p of pages) fin.push(await finalPage(p)); urls.current = fin;
+      let j = await startJob(fin.map((f) => f.blob)); job.current = j.id;
+      while (j.state === 'queued' || j.state === 'running') { await new Promise((r) => setTimeout(r, 700)); if (!alive.current || job.current !== j.id) return; j = await pollJob(j.id); setStage({ k: 'run', text: j.state === 'queued' ? 'Đang chờ lượt trước' : 'Audiveris đang đọc bản nhạc', p: j.progress }); }
+      if (j.state === 'failed') throw new Error(j.error ?? 'Không nhận dạng được.');
+      const omr = j.files.find((f) => /\.omr$/i.test(f.name))!, info = parseOmr(await jobFile(j.id, omr.i)), missed: ReviewInput['missed'] = [];
+      for (let i = 0; i < fin.length; i++) missed.push(...missedStaves(await grayOf(fin[i]!), fin[i]!.w, fin[i]!.h, info.systems.filter((s) => s.page === i)).map((b) => ({ ...b, page: i })));
+      const xmls = j.files.filter((f) => /\.mxl$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })), list: ReviewInput[] = [];
+      for (const [k, f] of xmls.entries()) {
+        const xml = extractXml(await jobFile(j.id, f.i), f.name), { map, lost } = matchMeasures(info.scores[k] ?? [], numbers(xml));
+        const title = (pages[0]?.name ?? '').replace(/, trang \d+$/, '').replace(/\.[a-z0-9]+$/i, '') + (xmls.length > 1 ? `, phần ${k + 1}` : '');
+        list.push({ xml, title, info, pages: fin, missed, lost, map });
+      }
+      void cancelJob(j.id); job.current = null;
+      if (alive.current) setStage(list.length === 1 ? { k: 'review', input: list[0]! } : { k: 'pick', list });
+    } catch (e) { if (alive.current) { setErr(say(e)); setStage({ k: 'pages' }); } job.current = null; }
+  };
+  const stop = () => { const id = job.current; job.current = null; if (id) void cancelJob(id); setStage({ k: 'pages' }); };
+  const cur = pages[Math.min(at, pages.length - 1)];
+  const canRun = status !== 'wait' && !!status?.found && !status.tooOld;
+
+  if (stage.k === 'review') return <div className="scan"><Review input={stage.input} onUse={onUse} onBack={() => setStage({ k: 'pages' })} /></div>;
+  return <div className="scan" role="dialog" aria-label="Nhập ảnh hoặc PDF">
+    <div className="rtop"><button type="button" onClick={onClose}>Đóng</button><h2>Nhập ảnh hoặc PDF bản in</h2>{stage.k === 'pages' && <button type="button" className="go" disabled={!pages.length || !canRun || !!busy} onClick={() => void run()}>Nhận dạng {pages.length > 1 ? `${pages.length} trang` : ''}</button>}</div>
+    {err && <p className="gap" role="alert">{err}</p>}
+    {stage.k === 'run' && <div className="center"><p role="status">{stage.text}</p><progress value={stage.p} max={1} /><p className="hint">Thường mất 10–60 giây mỗi trang. Mọi việc chạy trên máy tính này.</p><button type="button" onClick={stop}>Dừng</button></div>}
+    {stage.k === 'pick' && <div className="center"><p>Máy thấy {stage.list.length} bản nhạc riêng trong ảnh. Chọn bản muốn duyệt:</p>{stage.list.map((x) => <button key={x.title} type="button" onClick={() => setStage({ k: 'review', input: x })}>{x.title} ({x.map.length} ô)</button>)}</div>}
+    {stage.k === 'pages' && <div className="pages">
+      {status !== 'wait' && !canRun && <ServiceHelp status={status} onRetry={check} />}
+      <div className="ptabs">{pages.map((p, i) => <button key={p.id} type="button" aria-pressed={p === cur} onClick={() => setAt(i)} title={p.name}>Trang {i + 1}</button>)}
+        <button type="button" onClick={() => pick.current?.click()}>{pages.length ? 'Thêm trang' : 'Chọn ảnh hoặc PDF'}</button>{cur && <button type="button" onClick={() => { setPages(pages.filter((p) => p !== cur)); setAt(0); }}>Bỏ trang này</button>}{busy && <span role="status">{busy}</span>}</div>
+      {cur ? <PagePrep key={cur.id} page={cur} onChange={(c) => setPages((x) => x.map((p) => (p.id === cur.id ? { ...p, ...c } : p)))} />
+        : <div className="center"><p>JPG, PNG hoặc PDF của bản nhạc <b>in</b>, rõ nét, chụp thẳng và đủ sáng. Tốt nhất là quét 300 DPI.</p><p className="hint">Chưa đọc được bản viết tay. Trống và TAB thường sai nhiều. Sau khi đọc, bạn phải duyệt từng ô trước khi tập.</p></div>}
+      <input ref={pick} type="file" hidden multiple data-testid="scanfile" accept="image/*,application/pdf,.pdf" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void add(f); }} />
+    </div>}
+  </div>;
+}
+function ServiceHelp({ status, onRetry }: { status: OmrStatus | null; onRetry(): void }) {
+  return <div className="gap" role="note"><div>{!status ? <><b>Cần mở app từ dịch vụ trên máy tính để đọc ảnh.</b> Chạy <code>npm run anh</code> trong thư mục app (hoặc bấm đúp <code>KUVKO-doc-anh.cmd</code>), rồi dùng trang vừa mở.</>
+    : status.tooOld ? <><b>Audiveris {status.version} quá cũ.</b> Hãy cài bản {status.tested}.</>
+    : <><b>Chưa thấy Audiveris trên máy.</b> Đây là phần mềm miễn phí (giấy phép AGPL) do bạn tự cài: tải bản {status.tested} tại <a href="https://github.com/Audiveris/audiveris/releases" target="_blank" rel="noreferrer">trang phát hành Audiveris</a>.</>}</div><button type="button" onClick={onRetry}>Kiểm tra lại</button></div>;
+}

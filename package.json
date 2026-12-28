@@ -13,11 +13,14 @@
     "build:mot-tep": "tsc && vite build --mode single",
     "preview": "vite preview",
     "e2e": "playwright test",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run build:mot-tep && npm run e2e"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run build:mot-tep && npm run e2e",
+    "anh": "node omr/server.mjs --open",
+    "anh:wifi": "node omr/server.mjs --lan --open"
   },
   "dependencies": {
     "fflate": "^0.8.4",
     "opensheetmusicdisplay": "^3.0.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

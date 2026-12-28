@@ -53,6 +53,7 @@ test('dừng, tiếp tục, về A, bàn phím; gõ số không bị chiếm ph�
   await page.keyboard.press('Space'); await expect(hud(page, 'turn')).toHaveText('CHƠI CÙNG', { timeout: 8000 });
   await page.waitForTimeout(700); await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Tiếp tục' })).toBeVisible();
+  await page.waitForTimeout(150); // cho khung hình cuối vẽ xong
   const at = await page.locator('.overlay .head').getAttribute('style'); await page.waitForTimeout(300);
   expect(await page.locator('.overlay .head').getAttribute('style')).toBe(at);
   await page.keyboard.press('Space'); await expect(page.getByRole('button', { name: 'Tạm dừng' })).toBeVisible(); await expect(hud(page, 'turn')).toHaveText('CHƠI CÙNG');
@@ -84,7 +85,7 @@ test('bị gián đoạn thì dừng, tiếp tục có đếm lại một ô', a
 test('nhập tệp: mxl chạy, tệp lỗi báo rõ và giữ bài cũ', async ({ page }) => {
   await page.goto('/'); const f = page.getByTestId('file');
   await f.setInputFiles({ name: 'a.musicxml', mimeType: 'text/xml', buffer: Buffer.from('<score-partwise><part') }); await expect(page.getByRole('alert')).toContainText('lỗi cú pháp');
-  await f.setInputFiles({ name: 'ban-nhac.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await expect(page.getByRole('alert')).toContainText('Audiveris');
+  await f.setInputFiles({ name: 'ban-nhac.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await expect(page.getByRole('alert')).toContainText('PDF bị hỏng'); await page.getByRole('button', { name: 'Đóng' }).click();
   await expect(page.locator('.hits button')).toHaveCount(12);
   await f.setInputFiles({ name: 'k.mxl', mimeType: 'application/zip', buffer: readFileSync('tests/fixtures/kiem-tra-nhip.mxl') });
   await expect(page.getByRole('alert')).toHaveCount(0); await expect(page.locator('.hits button')).toHaveCount(4);

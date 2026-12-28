@@ -83,7 +83,7 @@ export function parseScore(xml: string): Score {
     if (els.length !== nMeasures) warn(null, `Bè "${part.name}" có ${els.length} ô, khác bè đầu (${nMeasures} ô).`, true);
 
     els.slice(0, nMeasures).forEach((me, mi) => {
-      let pos = ZERO, end = ZERO, chordOnset = ZERO;
+      let pos = ZERO, end = ZERO, chordOnset = ZERO, el = -1;
       const q = (s: string | undefined, where: string): Frac => {
         if (!divisions) throw new ImportError(`Ô ${mi + 1}, bè "${part.name}": thiếu <divisions> trước nốt đầu tiên.`);
         let v: Frac;
@@ -170,6 +170,7 @@ export function parseScore(xml: string): Score {
             break;
           }
           case 'note': {
+            el++;
             if (notes.length > LIMITS.notes) throw new ImportError('Bản nhạc có quá nhiều nốt.');
             const staff = Number(txt(e, 'staff') ?? 1) || 1;
             const voice = txt(e, 'voice') ?? '1';
@@ -209,7 +210,7 @@ export function parseScore(xml: string): Score {
               perc = { sound, name: PERC_VN[sound] };
             } else break;
             const ties = kids(e, 'tie').map((t) => t.getAttribute('type'));
-            notes.push({ id: `p${pi}m${mi}n${notes.length}`, part: pi, staff, voice, measure: mi, onset, dur, written, sounding, midi, perc, tieStart: ties.includes('start'), tieStop: ties.includes('stop'), legato: depth > 0 });
+            notes.push({ id: `p${pi}m${mi}n${notes.length}`, part: pi, staff, voice, measure: mi, el, onset, dur, written, sounding, midi, perc, tieStart: ties.includes('start'), tieStop: ties.includes('stop'), legato: depth > 0 });
             break;
           }
         }

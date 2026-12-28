@@ -1,9 +1,9 @@
 # Tiến độ (28/12/2026)
 
-Bản đầu (mục 1–7 của yêu cầu) chạy được từ nhập tệp tới âm thanh và giao diện. Chưa bắt đầu mục 8.
+Bản đầu (mục 1–7 của yêu cầu) chạy được từ nhập tệp tới âm thanh và giao diện. Mục 8.1 (ảnh và PDF bản in) đã chạy trên Linux. Mục 8.2 trở đi chưa làm.
 
 ## Kết quả kiểm thử gần nhất
-Môi trường: Linux, Node 22, Chrome for Testing 159 không màn hình. Typecheck và lint sạch, 49/49 unit, 10/10 đo âm thanh, 15/15 luồng trình duyệt.
+Môi trường: Linux, Node 22, Chrome for Testing 159 không màn hình. Typecheck và lint sạch, 72/72 unit, 10/10 đo âm thanh, 22/22 luồng trình duyệt. Bảy luồng đọc ảnh chạy thêm một lượt với Audiveris thật: 7/7.
 
 Đo trên âm thanh đã render (OfflineAudioContext, mục tiêu dưới 15 cent và 20 ms):
 
@@ -23,16 +23,37 @@ Môi trường: Linux, Node 22, Chrome for Testing 159 không màn hình. Typech
 
 Nhận dạng tiếng nói (Whisper small) trên clip app xuất ra: "1 2 3 4 Đồ Rê Mì Phá Sơn Lê Sơn" (nam, 60), "1, 2, 3, 4, Đồ Rử Mì Phà! Son lê son!" (nữ, 120). Clip nữ ở 60 bị máy bỏ sót chữ Rê.
 
+## Đọc ảnh (Audiveris 5.11.0)
+Bài mẫu in ra 300 DPI rồi đọc lại, so từng nốt với bản gốc:
+
+| Bản in | Nốt đúng cả cao độ, chỗ vào, trường độ |
+| --- | --- |
+| Clarinet, Kiểm tra nhịp, Thuyền nhịp sáu tám, Gió qua đồi | 16/16, 7/7, 21/21, 79/79 |
+| Violin | 13/14 |
+| Piano hai khuông | 37/42, sót hẳn dòng cuối quá ngắn (app báo sót) |
+| Tiết tấu tổng hợp | 15/22, sót số 3 của chùm ba (app khoanh ô) và dòng cuối ngắn (app báo sót) |
+| Guitar hợp âm | 11/75, không thấy số 8 nhỏ dưới khóa nên cao hơn một quãng tám; bấm "Hạ quãng 8" để sửa |
+| Trống | 0/36, không dùng được (app khoanh mọi ô) |
+
+- Bảy bản in thật lấy từ kho ví dụ của Audiveris đều ra kết quả, 14–27 ô mỗi bài. Chưa so từng nốt với bản gốc.
+- Ba ảnh giả lập chụp điện thoại (nghiêng, mờ, bóng đổ, méo góc). Trước khi tự chỉnh nghiêng, một ảnh chỉ còn 2 đến 5 trong khoảng 22 ô; sau khi chỉnh đọc đủ số ô, nhưng 13/22 ô bị nghi sai và phải sửa.
+- Thời gian đo cả luồng: 10–28 giây mỗi bài trên máy thử.
+- Dịch vụ local chỉ nghe ở 127.0.0.1, từ chối trang web lạ (kiểm Host, Origin, tiêu đề riêng); chế độ Wi-Fi cần mã trên địa chỉ.
+
 ## Chưa xác minh
+- Tệp `KUVKO-doc-anh.cmd` và đường dẫn Audiveris trên Windows; ảnh chụp bằng điện thoại thật; chế độ Wi-Fi trên điện thoại thật.
 - Người thật chưa nghe duyệt giọng; cần chú ý Rê và Đô ở nốt cao của giọng nữ.
 - iPhone, Android, Safari, Firefox, pedal, tai nghe Bluetooth, khóa màn hình thật.
 
 ## Việc tiếp theo
 1. Sửa theo góp ý khi nghe và tập thật.
-2. Luồng ảnh/PDF qua Audiveris chạy local (mục 8.1).
+2. Thêm nhiều giọng xướng âm để chọn (người dùng yêu cầu 28/12/2026).
 3. Ô kết volta, D.C./D.S.; công cụ thu giọng trong app.
 
 ## Ghi chú kỹ thuật
+- Audiveris bỏ hẳn ô nó không hiểu khỏi MusicXML, nên ghép ô với ảnh theo số ô khi số lượng lệch (`matchMeasures`).
+- Audiveris hỏng khi dòng kẻ nghiêng từ khoảng 3 độ, vì vậy `skewOf` tự đo góc trước.
+- OSMD: `drawFromMeasureNumber` lệch một ô khi có ô lấy đà; màn hình duyệt đặt chỉ số ô trực tiếp.
 - Đồng hồ duy nhất: `AudioContext.currentTime`; ctx = origin + t/scale trong `src/audio/engine.ts`.
 - OSMD phải tắt gộp ô nghỉ, nếu không ánh xạ ô → vị trí vẽ bị lệch.
 - Âm cuối của "Sol" được cắt cùng pha với điểm lặp; bỏ bước này thì cao độ lệch hàng chục cent lúc ghép.
