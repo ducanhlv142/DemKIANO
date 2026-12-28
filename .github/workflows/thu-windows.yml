@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['DemKIANO.bat', 'omr/**', 'tests/windows/**', '.github/workflows/thu-windows.yml']
+    paths: ['DemKIANO.bat', 'Phat-hanh.bat', 'omr/**', 'tests/windows/**', '.github/workflows/thu-windows.yml']
 permissions:
   contents: read
 jobs:
@@ -77,4 +77,10 @@ jobs:
             if (-not $b.WaitForExit(20000) -or $b.ExitCode -ne 0) { throw 'Cửa sổ cũ không đóng êm' }
             if ((Get-Content C:\thu\d.txt -Raw) -match 'dựng được bản mới') { throw 'Dựng lỗi' }
             'Đạt: cửa sổ cũ tự đóng êm'
+            # Phát hành: chỉ thử tới lúc Cloudflare đưa mã đăng nhập rồi dừng, không đăng nhập và không phát hành gì
+            $e = Start-Process .\Phat-hanh.bat -PassThru -RedirectStandardOutput C:\thu\e.txt -RedirectStandardError C:\thu\e2.txt
+            $co = Cho 4 { (Get-Content C:\thu\e.txt -Raw) -match 'enter the code' }; taskkill /pid $e.Id /t /f | Out-Null
+            if (-not $co) { Get-Content C:\thu\e.txt, C:\thu\e2.txt -Encoding UTF8; throw 'Phat-hanh.bat chưa tới bước nhận mã đăng nhập' }
+            Get-Content C:\thu\e.txt -Encoding UTF8 | Where-Object { $_ -notmatch '[A-Z0-9]{4}-?[A-Z0-9]{4}' }
+            'Đạt: Phat-hanh.bat nhận được mã đăng nhập của Cloudflare'
           } finally { foreach ($f in 'a', 'b', 'c', 'd') { "--- $f"; Get-Content "C:\thu\$f.txt" -Encoding UTF8 -ErrorAction SilentlyContinue } }

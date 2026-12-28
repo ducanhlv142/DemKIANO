@@ -136,8 +136,17 @@ function PhatHanh {
   # Phat-hanh.bat gọi vào đây. Đăng nhập diễn ra trên trang của Cloudflare trong trình duyệt; app không thấy và không lưu mật khẩu.
   $env:Path = "$(TimNode);$env:Path"; $env:WRANGLER_SEND_METRICS = 'false'
   $app = LayApp; Set-Location -LiteralPath $app
-  Write-Host 'Đang mở công cụ của Cloudflare. Khi trình duyệt hỏi, bấm Allow. Nếu được hỏi tên miền con workers.dev, gõ một tên ngắn rồi Enter.'
-  cmd /c 'npx.cmd --yes wrangler@4.177.0 deploy'
+  $wr = 'npx.cmd --yes wrangler@4.177.0'; $env:WRANGLER_HIDE_BANNER = 'true'
+  Bao 'Đang chuẩn bị công cụ của Cloudflare...'
+  cmd /c "$wr whoami --json >nul 2>&1"
+  if ($LASTEXITCODE -ne 0) {
+    # Đăng nhập bằng mã ngắn: không cần trang localhost nhận kết quả nên tránh được lỗi "No CSRF value available"
+    Write-Host ''; Write-Host 'Đăng nhập Cloudflare: trình duyệt sẽ mở một trang của Cloudflare. So mã trên trang đó với mã hiện dưới đây, giống nhau thì bấm đồng ý. Mã chỉ dùng được vài phút.'
+    cmd /c "$wr login --device"
+    if ($LASTEXITCODE -ne 0) { throw 'Chưa đăng nhập được Cloudflare. Hãy mở https://dash.cloudflare.com, đăng nhập ở đó trước, rồi bấm đúp lại Phat-hanh.bat.' }
+  }
+  Write-Host 'Đang đưa app lên. Nếu được hỏi tên miền con workers.dev, gõ một tên ngắn rồi Enter.'
+  cmd /c "$wr deploy"
   if ($LASTEXITCODE -ne 0) { throw 'Cloudflare chưa nhận bản phát hành. Xem dòng báo lỗi ở trên.' }
   Write-Host ''; Write-Host 'Xong. Địa chỉ công khai là dòng https://....workers.dev ở trên.'
   if (-not $env:DEMKIANO_THU) { Read-Host 'Nhấn Enter để đóng' | Out-Null }

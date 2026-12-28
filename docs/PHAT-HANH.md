@@ -5,9 +5,11 @@ DemKIANO chỉ gồm tệp tĩnh nên dùng Cloudflare Workers Static Assets. Th
 ## Cách ngắn nhất (Windows)
 
 1. Bấm đúp `DemKIANO.bat` ít nhất một lần.
-2. Bấm đúp `Phat-hanh.bat`. Trình duyệt mở trang của Cloudflare, đăng nhập rồi bấm **Allow**.
+2. Bấm đúp `Phat-hanh.bat`. Lần đầu, cửa sổ hiện một mã ngắn và trình duyệt mở trang của Cloudflare. Đăng nhập nếu được hỏi, so mã trên trang với mã trong cửa sổ, giống nhau thì đồng ý. Mã chỉ dùng được vài phút; quá giờ thì bấm đúp lại tệp.
 3. Nếu tài khoản chưa có tên miền con `workers.dev`, cửa sổ sẽ hỏi; gõ một tên ngắn. Tên này nằm trong địa chỉ công khai, đừng dùng thông tin riêng.
 4. Địa chỉ `https://demkiano.<tên-của-bạn>.workers.dev` hiện ở cuối. Các lần sau giữ nguyên địa chỉ.
+
+Trang báo "Wrangler login failed" với dòng "No CSRF value available" là lỗi của cách đăng nhập cũ. Lấy bản `DemKIANO.bat` mới rồi bấm lại; nếu vẫn lỗi, đăng nhập sẵn ở <https://dash.cloudflare.com> trong cùng trình duyệt.
 
 Không gửi mật khẩu hay token của Cloudflare cho ai, kể cả trong chat.
 
@@ -16,7 +18,7 @@ Không gửi mật khẩu hay token của Cloudflare cho ai, kể cả trong cha
 ```powershell
 npm ci
 npm run build
-npx wrangler@4.177.0 login
+npx wrangler@4.177.0 login --device
 npx wrangler@4.177.0 deploy
 ```
 
