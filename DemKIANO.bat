@@ -5,6 +5,8 @@ setlocal
 title DemKIANO
 chcp 65001 >nul
 set "DK_BAT=%~f0"
+rem PowerShell 7 de lai bien nay lam PowerShell cua Windows khong tim thay lenh cua chinh no
+set "PSModulePath="
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:DK_BAT,[Text.Encoding]::UTF8); & ([scriptblock]::Create($t.Substring($t.LastIndexOf('#PS#'))))"
 if errorlevel 1 if not defined DEMKIANO_THU pause
 exit /b %errorlevel%
@@ -12,6 +14,7 @@ exit /b %errorlevel%
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+function Bao($t) { Write-Host "[$(Get-Date -Format HH:mm:ss)] $t" }
 $repo = 'ducanhlv142/DemKIANO'; $port = 8765
 $nodeBan = 'v26.15.1'; $nodeMa = 'd2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e'
 $omrTep = 'Audiveris-5.11.0-windowsConsole-x86_64.msi'; $omrMa = '5f1b4e96a12c53c7da426814b76e599363c4181e291855996e0a6878dda95f71'
@@ -32,6 +35,13 @@ function Tai($url, $dich, $ma) {
     } catch { Remove-Item -Force -ErrorAction SilentlyContinue "$dich.tai"; if ($i -ge 3) { throw "Không tải được $url. $($_.Exception.Message)" }; Start-Sleep 3 }
   }
 }
+function GiaiNen($z, $g) {
+  Xoa $g; New-Item -ItemType Directory -Force $g | Out-Null
+  # tar có sẵn từ Windows 10 bản 1803, nhanh hơn Expand-Archive nhiều lần
+  $t = "$env:SystemRoot\System32\tar.exe"
+  if (Test-Path $t) { & $t -xf $z -C $g; if ($LASTEXITCODE -eq 0) { return }; Xoa $g }
+  Expand-Archive -LiteralPath $z -DestinationPath $g -Force
+}
 function Xoa($d) { if (Test-Path -LiteralPath $d) { Remove-Item -Recurse -Force -LiteralPath $d } }
 function DangChay { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://localhost:$port/").Content -match '<title>DemKIANO' } catch { $false } }
 
@@ -40,16 +50,16 @@ function TimNode {
   if ($n) { try { $v = [version]((& $n.Source --version).TrimStart('v')); if ($v -ge [version]'22.13.0' -and (Test-Path (Join-Path (Split-Path $n.Source) 'npm.cmd'))) { return Split-Path $n.Source } } catch { } }
   $d = Join-Path $kho "node-$nodeBan-win-x64"
   if (-not (Test-Path "$d\node.exe")) {
-    Write-Host 'Đang tải Node.js (khoảng 40 MB)...'
+    Bao 'Đang tải Node.js (khoảng 40 MB)...'
     $z = Join-Path $tam 'node.zip'; Tai "https://nodejs.org/dist/$nodeBan/node-$nodeBan-win-x64.zip" $z $nodeMa
-    $g = Join-Path $tam 'node'; Xoa $g; Expand-Archive -LiteralPath $z -DestinationPath $g -Force
+    $g = Join-Path $tam 'node'; GiaiNen $z $g
     Move-Item (Join-Path $g "node-$nodeBan-win-x64") $d; Remove-Item -Force $z
   }
   return $d
 }
 function Dung($app) {
   if (Test-Path "$app\dist\index.html") { return }
-  Write-Host 'Đang dựng app, khoảng 1 đến 3 phút...'
+  Bao 'Đang dựng app, khoảng 1 đến 3 phút...'
   Push-Location -LiteralPath $app
   try {
     foreach ($l in 'npm.cmd ci --no-audit --no-fund', 'npm.cmd run build') {
@@ -66,9 +76,9 @@ function LayApp {
   try { $moi = (Invoke-RestMethod -UseBasicParsing -TimeoutSec 15 "https://api.github.com/repos/$repo/commits/main" -Headers @{ 'User-Agent' = 'DemKIANO' }).sha } catch { if ($co) { return $app }; $moi = 'main' }
   if ($co -and $moi -eq $cu) { return $app }
   try {
-    Write-Host $(if ($co) { 'Có bản DemKIANO mới, đang tải...' } else { 'Đang tải DemKIANO...' })
+    Bao $(if ($co) { 'Có bản DemKIANO mới, đang tải...' } else { 'Đang tải DemKIANO...' })
     $z = Join-Path $tam 'app.zip'; Tai "https://codeload.github.com/$repo/zip/$moi" $z $null
-    $g = Join-Path $tam 'app'; Xoa $g; Expand-Archive -LiteralPath $z -DestinationPath $g -Force; Remove-Item -Force $z
+    $g = Join-Path $tam 'app'; GiaiNen $z $g; Remove-Item -Force $z
     $d = (Get-ChildItem -Directory $g | Select-Object -First 1).FullName; Dung $d
     Xoa "$d\node_modules"; Set-Content "$d\ban.txt" $moi -Encoding ASCII
     $bo = Join-Path $tam 'app-cu'; Xoa $bo; if (Test-Path $app) { Move-Item $app $bo }
@@ -81,9 +91,9 @@ function TimAudiveris {
   foreach ($p in $ds) { if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) { return $p } }
   $d = Join-Path $kho 'audiveris'
   if (-not (Test-Path "$d\xong.txt")) {
-    Write-Host 'Đang tải Audiveris để đọc ảnh và PDF (khoảng 85 MB)...'
+    Bao 'Đang tải Audiveris để đọc ảnh và PDF (khoảng 85 MB)...'
     $m = Join-Path $tam $omrTep; Tai "https://github.com/Audiveris/audiveris/releases/download/5.11.0/$omrTep" $m $omrMa
-    Write-Host 'Đang giải nén Audiveris...'; Xoa $d
+    Bao 'Đang giải nén Audiveris...'; Xoa $d
     # /a chỉ giải nén gói cài ra thư mục riêng: không cần quyền quản trị, không ghi vào hệ thống
     $p = Start-Process -Wait -PassThru "$env:SystemRoot\System32\msiexec.exe" -ArgumentList "/a `"$m`" /qn TARGETDIR=`"$d`""
     if ($p.ExitCode -ne 0) { throw "Windows không giải nén được gói Audiveris (mã $($p.ExitCode))." }
@@ -111,7 +121,7 @@ try {
   $env:Path = "$(TimNode);$env:Path"
   $app = LayApp
   try { $env:AUDIVERIS_PATH = TimAudiveris } catch { Write-Host "Chưa cài được Audiveris nên phần đọc ảnh và PDF tạm chưa dùng được; các phần khác vẫn chạy. $($_.Exception.Message)" }
-  $env:DEMKIANO_PORT = "$port"
+  $env:DEMKIANO_PORT = "$port"; Bao 'Đang mở DemKIANO trong trình duyệt...'
   & node.exe "$app\omr\server.mjs" --open
   exit $LASTEXITCODE
 } catch { Write-Host ''; Write-Host "Chưa chạy được: $($_.Exception.Message)"; Write-Host 'Hãy kiểm tra mạng rồi bấm đúp lại tệp này. Phần đã tải xong được giữ lại.'; exit 1 }

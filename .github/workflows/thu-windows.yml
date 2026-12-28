@@ -10,7 +10,7 @@ permissions:
 jobs:
   bat:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -27,9 +27,10 @@ jobs:
           Copy-Item DemKIANO.bat "$env:HO_SO\Tải về\DemKIANO.bat"
           $node = (Get-Command node).Source
           $day = $env:Path; $env:LOCALAPPDATA = "$env:HO_SO\Local"; $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-          $p = Start-Process "$env:HO_SO\Tải về\DemKIANO.bat" -PassThru -RedirectStandardOutput ra.txt -RedirectStandardError loi.txt
+          $t0 = Get-Date; $p = Start-Process "$env:HO_SO\Tải về\DemKIANO.bat" -PassThru -RedirectStandardOutput ra.txt -RedirectStandardError loi.txt
           $env:Path = $day
-          & $node tests/windows/thu-bat.mjs tests/fixtures/omr/tiet-tau-tong-hop.jpg; $ma = $LASTEXITCODE
+          & $node tests/windows/thu-bat.mjs tests/fixtures/omr/tiet-tau-tong-hop.jpg $p.Id; $ma = $LASTEXITCODE
+          "Lần đầu hết $([int]((Get-Date) - $t0).TotalSeconds) giây"
           Get-Content ra.txt, loi.txt -Encoding UTF8; Get-ChildItem "$env:LOCALAPPDATA\DemKIANO", "$env:ProgramData\DemKIANO" -ErrorAction SilentlyContinue | Out-Host
           Get-Content "$env:LOCALAPPDATA\DemKIANO\cai-dat.log", "$env:ProgramData\DemKIANO\cai-dat.log" -ErrorAction SilentlyContinue | Select-Object -Last 15
           if ($ma -ne 0) { exit 1 }
@@ -38,6 +39,6 @@ jobs:
           # Tắt rồi mở lại: phải dùng đồ đã cài, lên dưới một phút
           taskkill /pid $p.Id /t /f | Out-Null; Start-Sleep 3; $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"; $t = Get-Date
           $p = Start-Process "$env:HO_SO\Tải về\DemKIANO.bat" -PassThru; $env:Path = $day
-          & $node tests/windows/thu-bat.mjs tests/fixtures/omr/tiet-tau-tong-hop.jpg; if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $node tests/windows/thu-bat.mjs tests/fixtures/omr/tiet-tau-tong-hop.jpg $p.Id; if ($LASTEXITCODE -ne 0) { exit 1 }
           "Mở lại và đọc một trang hết $([int]((Get-Date) - $t).TotalSeconds) giây"
           taskkill /pid $p.Id /t /f | Out-Null
