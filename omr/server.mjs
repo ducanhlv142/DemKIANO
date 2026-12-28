@@ -182,7 +182,7 @@ const OPENING = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#17211f;color:#f4f1e8;font:18px system-ui,sans-serif}</style><p id="p">Đang mở DemKIANO...</p>
 <script type="module">
 const go = () => location.replace('/' + location.search), late = setTimeout(go, 60000);
-const busy = () => new Promise((ok) => { const c = new BroadcastChannel('demkiano'); c.onmessage = (e) => { if (e.data === 'dang-tap') { c.close(); ok(true); } }; c.postMessage('ai-dang-tap'); setTimeout(() => { c.close(); ok(false); }, 400); });
+const busy = () => new Promise((ok) => { const c = new BroadcastChannel('demkiano'); c.onmessage = (e) => { if (e.data === 'dang-tap') { c.close(); ok(true); } }; c.postMessage('ai-dang-tap'); setTimeout(() => { c.close(); ok(false); }, 1500); });
 const reach = (w, want) => new Promise((ok) => { const f = () => { if (w.state === want || w.state === 'redundant') ok(w.state === want); }; w.addEventListener('statechange', f); f(); });
 try {
   const reg = await navigator.serviceWorker?.getRegistration('/');
