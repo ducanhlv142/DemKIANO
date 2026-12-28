@@ -58,6 +58,7 @@ Bài mẫu in ra 300 DPI rồi đọc lại, so từng nốt với bản gốc:
 
 ## Ghi chú kỹ thuật
 - `npm audit` báo 4 mục mức trung bình (glob, minimatch trong workbox-build): chỉ dùng lúc dựng app, không có trong bản phát hành.
+- `DemKIANO.bat` so dấu nội dung mã nguồn với `ban-dung.txt` để biết có phải dựng lại, và với tiêu đề `x-demkiano-ban` để biết bản đang chạy có cũ. Trình duyệt được mở ở `/mo`, trang này đổi service worker sang bản mới rồi mới vào app.
 - `DemKIANO.bat`, `Phat-hanh.bat` phải giữ xuống dòng CRLF (đã khóa trong `.gitattributes`).
 - Khóa localStorage vẫn dùng tiền tố `kuvko:` để không mất tùy chọn cũ.
 - Audiveris bỏ hẳn ô nó không hiểu khỏi MusicXML, nên ghép ô với ảnh theo số ô khi số lượng lệch (`matchMeasures`).

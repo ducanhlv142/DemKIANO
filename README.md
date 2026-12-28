@@ -11,7 +11,7 @@ Tải [`DemKIANO.bat`](DemKIANO.bat) về máy rồi bấm đúp. Chỉ cần đ
 3. tải Audiveris 5.11.0 để đọc ảnh và PDF,
 4. chạy app và mở trình duyệt ở `http://localhost:8765`.
 
-Không cần quyền quản trị và không có câu hỏi nào trong lúc cài. Riêng Windows có thể tự hiện cảnh báo với tệp tải từ mạng ("Windows protected your PC"): bấm **More info** rồi **Run anyway**; tệp .bat không tắt được cảnh báo này. Lần sau bấm đúp là mở ngay; nếu kho có bản mới thì tệp tự lấy bản mới. Đóng cửa sổ đen để tắt app. Mọi thứ nằm trong `%LOCALAPPDATA%\DemKIANO` (hoặc `C:\ProgramData\DemKIANO` khi tên người dùng Windows có dấu); xóa thư mục đó là gỡ sạch.
+Không cần quyền quản trị và không có câu hỏi nào trong lúc cài. Riêng Windows có thể tự hiện cảnh báo với tệp tải từ mạng ("Windows protected your PC"): bấm **More info** rồi **Run anyway**; tệp .bat không tắt được cảnh báo này. Lần sau bấm đúp là mở ngay; nếu kho có bản mới thì tệp tự lấy bản mới. Chạy tệp trong thư mục `git clone` cũng được: sau `git pull`, bấm đúp lại là tệp tự dựng lại app, tắt bản cũ còn đang chạy và chuyển trình duyệt sang bản mới. Đóng cửa sổ đen để tắt app. Mọi thứ nằm trong `%LOCALAPPDATA%\DemKIANO` (hoặc `C:\ProgramData\DemKIANO` khi tên người dùng Windows có dấu); xóa thư mục đó là gỡ sạch.
 
 Bản một tệp `demkiano.html` mở được bằng cách bấm đúp, không cần cài gì, nhưng không đọc ảnh và không lưu ngoại tuyến như trang web.
 

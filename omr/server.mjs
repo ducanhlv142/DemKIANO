@@ -16,6 +16,8 @@ const PORT = Number(process.env.DEMKIANO_PORT ?? 8765);
 const LAN = process.argv.includes('--lan');
 const OPEN = process.argv.includes('--open');
 const CODE = LAN ? randomBytes(4).toString('hex') : '';
+/** Dấu của mã nguồn do DemKIANO.bat truyền vào, để lần bấm sau biết bản đang chạy có cũ không */
+const BAN = /^[0-9a-f]{16}$/.test(process.env.DEMKIANO_DAU ?? '') ? process.env.DEMKIANO_DAU : '';
 const MAX = 60_000_000, TIMEOUT = Number(process.env.DEMKIANO_OMR_TIMEOUT ?? 15 * 60_000);
 /** Bản đã thử thật với app */
 const TESTED = '5.11.0', MINIMUM = [5, 6];
@@ -174,6 +176,25 @@ function allowed(req) {
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const json = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
 
+/** Trang mở đầu. Trình duyệt giữ bản cũ để tập ngoại tuyến, nên đổi sang bản mới ở đây trước khi vào app.
+ *  Không đổi khi một tab khác đang tập; quá một phút hoặc có lỗi thì vẫn vào app, ở đó còn nút Cập nhật. */
+const OPENING = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Đang mở DemKIANO</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#17211f;color:#f4f1e8;font:18px system-ui,sans-serif}</style><p id="p">Đang mở DemKIANO...</p>
+<script type="module">
+const go = () => location.replace('/' + location.search), late = setTimeout(go, 60000);
+const busy = () => new Promise((ok) => { const c = new BroadcastChannel('demkiano'); c.onmessage = (e) => { if (e.data === 'dang-tap') { c.close(); ok(true); } }; c.postMessage('ai-dang-tap'); setTimeout(() => { c.close(); ok(false); }, 400); });
+const reach = (w, want) => new Promise((ok) => { const f = () => { if (w.state === want || w.state === 'redundant') ok(w.state === want); }; w.addEventListener('statechange', f); f(); });
+try {
+  const reg = await navigator.serviceWorker?.getRegistration('/');
+  if (reg?.active && !(await busy())) {
+    await reg.update();
+    const w = reg.installing ?? reg.waiting;
+    if (w) { document.getElementById('p').textContent = 'Đang chuyển sang bản mới...'; if (w.state !== 'installing' || await reach(w, 'installed')) { w.postMessage({ k: 'doi-ban' }); await reach(w, 'activated'); } }
+  }
+} catch { /* vào app với bản đang có */ }
+clearTimeout(late); go();
+</script></html>`;
+
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', 'http://x'), path = decodeURIComponent(url.pathname);
@@ -193,6 +214,8 @@ const server = createServer(async (req, res) => {
       return json(res, 200, view(job));
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    if (path === '/mo') { res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' }); return res.end(OPENING); }
+    if (BAN) res.setHeader('x-demkiano-ban', BAN);
     const file = normalize(join(DIST, path === '/' ? 'index.html' : path));
     if (!file.startsWith(DIST + sep) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end('Không có'); }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': /[\\/](assets|giong)[\\/]/.test(file) ? 'max-age=31536000, immutable' : 'no-cache' });
@@ -211,6 +234,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (LAN) for (const a of Object.values(networkInterfaces()).flat()) if (a && a.family === 'IPv4' && !a.internal) console.log(`Điện thoại cùng Wi-Fi: http://${a.address}:${PORT}/?ma=${CODE}`);
     console.log(!s.found ? 'Chưa thấy Audiveris. Cài từ https://github.com/Audiveris/audiveris/releases hoặc đặt biến AUDIVERIS_PATH.' : `Audiveris ${s.version ?? '(không rõ phiên bản)'}${s.tooOld ? ' quá cũ, cần 5.6 trở lên' : s.version === TESTED ? '' : `, app mới thử với ${TESTED}`}`);
     console.log('Đóng cửa sổ này để tắt.');
-    if (OPEN) { const [c, a] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', local]] : process.platform === 'darwin' ? ['open', [local]] : ['xdg-open', [local]]; spawn(c, a, { stdio: 'ignore', detached: true }).on('error', () => undefined).unref(); }
+    if (OPEN) { const first = local.replace(`:${PORT}/`, `:${PORT}/mo`), [c, a] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', first]] : process.platform === 'darwin' ? ['open', [first]] : ['xdg-open', [first]]; spawn(c, a, { stdio: 'ignore', detached: true }).on('error', () => undefined).unref(); }
   });
 }
