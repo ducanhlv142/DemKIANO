@@ -11,12 +11,12 @@ import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const DIST = resolve(process.env.KUVKO_DIST ?? join(HERE, '..', 'dist'));
-const PORT = Number(process.env.KUVKO_PORT ?? 8765);
+const DIST = resolve(process.env.DEMKIANO_DIST ?? join(HERE, '..', 'dist'));
+const PORT = Number(process.env.DEMKIANO_PORT ?? 8765);
 const LAN = process.argv.includes('--lan');
 const OPEN = process.argv.includes('--open');
 const CODE = LAN ? randomBytes(4).toString('hex') : '';
-const MAX = 60_000_000, TIMEOUT = Number(process.env.KUVKO_OMR_TIMEOUT ?? 15 * 60_000);
+const MAX = 60_000_000, TIMEOUT = Number(process.env.DEMKIANO_OMR_TIMEOUT ?? 15 * 60_000);
 /** Bản đã thử thật với app */
 const TESTED = '5.11.0', MINIMUM = [5, 6];
 
@@ -71,7 +71,7 @@ let work = '';
 const jobs = new Map(); let running = null; const queue = [];
 
 function addJob(pages) {
-  work ||= mkdtempSync(join(tmpdir(), 'kuvko-omr-'));
+  work ||= mkdtempSync(join(tmpdir(), 'demkiano-omr-'));
   const id = randomBytes(8).toString('hex'), dir = join(work, id), out = join(dir, 'out');
   mkdirSync(out, { recursive: true });
   const input = join(dir, 'ban-nhac.pdf');
@@ -148,10 +148,10 @@ function allowed(req) {
   const host = req.headers.host ?? '', origin = req.headers.origin;
   if (!LAN && !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host)) return false;
   if (origin && origin !== `http://${host}`) return false;
-  const h = req.headers['x-kuvko']; if (typeof h !== 'string') return false;
+  const h = req.headers['x-demkiano']; if (typeof h !== 'string') return false;
   return !LAN || same(h, CODE);
 }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const json = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
 
 const server = createServer(async (req, res) => {
@@ -175,7 +175,7 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     const file = normalize(join(DIST, path === '/' ? 'index.html' : path));
     if (!file.startsWith(DIST + sep) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end('Không có'); }
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': /[\\/](assets|giong)[\\/]/.test(file) ? 'max-age=31536000, immutable' : 'no-cache' });
     return createReadStream(file).pipe(res);
   } catch (e) { if (!res.headersSent) json(res, 500, { error: String(e?.message ?? e) }); else res.end(); }
 });
@@ -187,7 +187,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Cổng ${PORT} đang bận. Có thể dịch vụ đã mở sẵn: http://localhost:${PORT}` : e.message); process.exit(1); });
   server.listen(PORT, LAN ? '0.0.0.0' : '127.0.0.1', () => {
     const s = status(), local = `http://localhost:${PORT}/${LAN ? `?ma=${CODE}` : ''}`;
-    console.log(`KUVKO Music: ${local}`);
+    console.log(`DemKIANO: ${local}`);
     if (LAN) for (const a of Object.values(networkInterfaces()).flat()) if (a && a.family === 'IPv4' && !a.internal) console.log(`Điện thoại cùng Wi-Fi: http://${a.address}:${PORT}/?ma=${CODE}`);
     console.log(!s.found ? 'Chưa thấy Audiveris. Cài từ https://github.com/Audiveris/audiveris/releases hoặc đặt biến AUDIVERIS_PATH.' : `Audiveris ${s.version ?? '(không rõ phiên bản)'}${s.tooOld ? ' quá cũ, cần 5.6 trở lên' : s.version === TESTED ? '' : `, app mới thử với ${TESTED}`}`);
     console.log('Đóng cửa sổ này để tắt.');

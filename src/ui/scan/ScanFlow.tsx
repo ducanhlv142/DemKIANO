@@ -10,7 +10,7 @@ type Stage = { k: 'pages' } | { k: 'run'; text: string; p: number } | { k: 'pick
 const numbers = (xml: string) => [...(new DOMParser().parseFromString(xml.replace(/<!DOCTYPE[^>]*>/i, ''), 'application/xml').querySelector('part')?.querySelectorAll('measure') ?? [])].map((m) => m.getAttribute('number') ?? '');
 const say = (e: unknown) => (e instanceof ImportError && e.hint ? `${e.message} ${e.hint}` : e instanceof Error ? e.message : String(e));
 
-export function ScanFlow({ files, onUse, onClose }: { files: File[]; onUse(xml: string): void; onClose(): void }) {
+export function ScanFlow({ files, onUse, onClose }: { files: File[]; onUse(xml: string, keep: boolean): void; onClose(): void }) {
   const [status, setStatus] = useState<OmrStatus | null | 'wait'>('wait');
   const [pages, setPages] = useState<ScanPage[]>([]), [at, setAt] = useState(0), [stage, setStage] = useState<Stage>({ k: 'pages' }), [err, setErr] = useState(''), [busy, setBusy] = useState('');
   const pick = useRef<HTMLInputElement>(null), job = useRef<string | null>(null), alive = useRef(true), urls = useRef<FinalPage[]>([]), first = useRef(files);
@@ -63,7 +63,7 @@ export function ScanFlow({ files, onUse, onClose }: { files: File[]; onUse(xml: 
   </div>;
 }
 function ServiceHelp({ status, onRetry }: { status: OmrStatus | null; onRetry(): void }) {
-  return <div className="gap" role="note"><div>{!status ? <><b>Cần mở app từ dịch vụ trên máy tính để đọc ảnh.</b> Chạy <code>npm run anh</code> trong thư mục app (hoặc bấm đúp <code>KUVKO-doc-anh.cmd</code>), rồi dùng trang vừa mở.</>
+  return <div className="gap" role="note"><div>{!status ? <><b>Cần mở app từ dịch vụ trên máy tính để đọc ảnh.</b> Trên Windows, bấm đúp <code>DemKIANO.bat</code> rồi dùng trang vừa mở. Cách khác cho mọi máy: mở ảnh bằng <a href="https://github.com/Audiveris/audiveris/releases" target="_blank" rel="noreferrer">Audiveris</a>, sửa nốt sai, xuất MusicXML rồi mở tệp đó ở mục Bài nhạc.</>
     : status.tooOld ? <><b>Audiveris {status.version} quá cũ.</b> Hãy cài bản {status.tested}.</>
     : <><b>Chưa thấy Audiveris trên máy.</b> Đây là phần mềm miễn phí (giấy phép AGPL) do bạn tự cài: tải bản {status.tested} tại <a href="https://github.com/Audiveris/audiveris/releases" target="_blank" rel="noreferrer">trang phát hành Audiveris</a>.</>}</div><button type="button" onClick={onRetry}>Kiểm tra lại</button></div>;
 }

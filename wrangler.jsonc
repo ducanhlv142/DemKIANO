@@ -1,0 +1,10 @@
+{
+  // Chỉ có tệp tĩnh, không có mã máy chủ. not_found_handling "none": tệp thiếu trả 404, không trả trang chính.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "demkiano",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": { "directory": "./dist", "not_found_handling": "none" }
+}

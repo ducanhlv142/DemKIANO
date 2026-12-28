@@ -1,9 +1,9 @@
 /** Gọi dịch vụ local (omr/server.mjs), dịch vụ này cũng chính là nơi phục vụ trang. */
 export interface OmrStatus { found: boolean; version: string | null; tested: string; tooOld: boolean }
 export interface OmrJob { id: string; state: 'queued' | 'running' | 'done' | 'failed'; error: string | null; progress: number; files: { i: number; name: string }[] }
-const code = () => { const c = new URLSearchParams(location.search).get('ma'); try { if (c) sessionStorage.setItem('kuvko-ma', c); return c ?? sessionStorage.getItem('kuvko-ma') ?? '1'; } catch { return c ?? '1'; } };
+const code = () => { const c = new URLSearchParams(location.search).get('ma'); try { if (c) sessionStorage.setItem('demkiano-ma', c); return c ?? sessionStorage.getItem('demkiano-ma') ?? '1'; } catch { return c ?? '1'; } };
 async function call(path: string, init: RequestInit = {}) {
-  const r = await fetch(`/api/omr/${path}`, { ...init, headers: { 'x-kuvko': code() } });
+  const r = await fetch(`/api/omr/${path}`, { ...init, headers: { 'x-demkiano': code() } });
   if (!r.ok) { const e = (await r.json().catch(() => null)) as { error?: string } | null; throw new Error(e?.error ?? `Dịch vụ nhận dạng báo lỗi ${r.status}.`); }
   return r;
 }

@@ -53,6 +53,16 @@ describe('bộ lập lịch', () => {
     expect(c.heard('model')[0]).toMatchObject({ start: 100, end: 101 });
     expect(e.position()!.seg.kind).toBe('demo');
   });
+  it('50 vòng bốn ô ở 60: đếm lại mỗi vòng hết 1000 giây, chỉ đếm vòng đầu hết 804 giây', () => {
+    for (const [recount, total] of [[true, 1000], [false, 804]] as const) {
+      const c = new Fake(), e = new Engine(c), s = session('kiem-tra-nhip', { loop: true, countBars: 1, recount });
+      e.start((i) => s.at(i), 1, 0, 0, 0); run(e, c, total + 1, 0.1);
+      const first = c.heard('model').filter((h) => h.p.kind === 'tone' && h.p.midi === 60).map((h) => h.start), lap = recount ? 20 : 16;
+      expect(first.slice(0, 50).map((x) => +x.toFixed(6))).toEqual(Array.from({ length: 50 }, (_, k) => 4 + k * lap));
+      expect(first[49]! + 16).toBeCloseTo(total, 6);
+      expect(c.heard('click').filter((h) => h.start < total - 1e-6)).toHaveLength(total);
+    }
+  });
   it('lặp 50 lần không trôi, không nhân đôi, không giữ rác', () => {
     const c = new Fake(), e = new Engine(c), s = session('kiem-tra-nhip', { from: 0, to: 0, loop: true, countBars: 1 });
     e.start((i) => s.at(i), 1.37, 0, 0, 0);

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Engine, type Position } from '../audio/engine';
 import { LiveMixer, type Levels } from '../audio/mixer';
+import type { VoiceId } from '../audio/bank';
 import type { Segment, Session } from '../playback/session';
 import { Painter } from './painter';
 
 export type PlayState = 'idle' | 'loading' | 'playing' | 'paused' | 'interrupted';
-interface Args { session: Session | null; scale: number; levels: Levels; voice: 'nu' | 'nam'; offsetMs: number; overlay: () => HTMLElement | null; hud: () => HTMLElement | null }
+interface Args { session: Session | null; scale: number; levels: Levels; voice: VoiceId; offsetMs: number; awake: boolean; onHalt(session: Session, measure: number | null): void; overlay: () => HTMLElement | null; hud: () => HTMLElement | null }
 
 /** Cầu nối React ↔ bộ phát. React chỉ biết trạng thái nút; vị trí nhạc nằm ở đồng hồ âm thanh. */
 export function usePlayer(a: Args) {
@@ -17,19 +18,31 @@ export function usePlayer(a: Args) {
   const stateRef = useRef<PlayState>('idle');
   const [painter] = useState(() => new Painter(() => args.current.overlay(), () => args.current.hud()));
   const go = useCallback((s: PlayState) => { stateRef.current = s; setState(s); }, []);
-  const wake = useRef<{ release(): Promise<void> } | null>(null);
+  const wake = useRef<WakeLockSentinel | null>(null);
+  /** Chỉ giữ màn hình sáng trong lúc phát. Thiết bị từ chối thì buổi tập vẫn chạy bình thường. */
+  const keepAwake = useCallback(async () => {
+    const on = () => args.current.awake && stateRef.current === 'playing' && !document.hidden;
+    if (!on() || wake.current || !('wakeLock' in navigator)) return;
+    try {
+      const l = await navigator.wakeLock.request('screen');
+      if (!on()) { void l.release(); return; }
+      wake.current = l; l.addEventListener('release', () => { if (wake.current === l) wake.current = null; });
+    } catch { /* hệ điều hành từ chối, ví dụ khi pin yếu */ }
+  }, []);
   useEffect(() => { args.current = a; });
 
   const getSeg = useCallback((i: number) => args.current.session?.at(i) ?? null, []);
   const halt = useCallback((s: PlayState) => {
     const p = engine.current?.stop() ?? null;
-    void wake.current?.release().catch(() => undefined); wake.current = null;
+    const w = wake.current; wake.current = null; void w?.release().catch(() => undefined);
+    const se = args.current.session, at = s === 'idle' ? null : (p ?? held.current);
+    if (se) args.current.onHalt(se, at && at.seg.kind !== 'count' ? [...se.perf.measures].reverse().find((m) => m.t <= at.t + 1e-6)?.index ?? null : null);
     if (s === 'idle') { held.current = null; painter.reset(); } else if (p) held.current = p;
     go(s);
   }, [go, painter]);
 
-  const begin = useCallback(async (index: number, t: number, lead = false) => {
-    if (!args.current.session) return;
+  /** Tạo và mở khóa âm thanh. Gọi ngay trong lúc xử lý thao tác chạm thì trình duyệt mới cho phát. */
+  const unlock = useCallback(() => {
     if (!mixer.current) {
       mixer.current = new LiveMixer(args.current.levels);
       engine.current = new Engine(mixer.current);
@@ -37,13 +50,18 @@ export function usePlayer(a: Args) {
       const ctx = mixer.current.ctx;
       ctx.addEventListener('statechange', () => { if (ctx.state !== 'running' && stateRef.current === 'playing') halt('interrupted'); });
     }
-    const m = mixer.current;
+    return { m: mixer.current, resumed: mixer.current.ctx.resume() };
+  }, [halt]);
+
+  const begin = useCallback(async (index: number, t: number, lead = false) => {
+    if (!args.current.session) return;
+    const { m, resumed } = unlock();
     go('loading');
-    await m.ctx.resume();
-    await m.ready;
+    await resumed;
+    await m.setVoice(args.current.voice);
     setVoiceError(m.bankError);
     if (stateRef.current !== 'loading') return;
-    m.setVoice(args.current.voice); m.setLevels(args.current.levels);
+    m.setLevels(args.current.levels);
     const s = args.current.session;
     if (lead) {
       // Vào lại sau gián đoạn: đếm một ô rồi chơi tiếp từ đầu ô đang dở.
@@ -60,8 +78,7 @@ export function usePlayer(a: Args) {
     }
     engine.current!.start(getSeg, args.current.scale, index, t);
     go('playing'); void keepAwake();
-    async function keepAwake() { try { wake.current = await (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* không bắt buộc */ } }
-  }, [getSeg, go, halt]);
+  }, [getSeg, go, unlock, keepAwake]);
 
   const toggle = useCallback(() => {
     const s = stateRef.current;
@@ -85,6 +102,19 @@ export function usePlayer(a: Args) {
     if (was === 'playing') void begin(i, pm.t);
   }, [begin, halt, painter]);
 
+  /** Mở lại bài ở chỗ đã dừng lần trước; chờ người dùng bấm, lúc đó có đếm lấy đà. */
+  const restore = useCallback((measure: number) => {
+    const s = args.current.session, pm = s?.perf.measures.find((m) => m.index === measure); if (!s || !pm || stateRef.current !== 'idle') return;
+    let i = 0; while (s.at(i)?.kind === 'count') i++;
+    const seg = s.at(i); if (!seg) return;
+    held.current = { index: i, seg, t: pm.t }; painter.reset(); go('interrupted');
+  }, [go, painter]);
+  /** Rời bài: dừng tiếng nhưng nhớ chỗ đang dở. */
+  const leave = useCallback(() => {
+    if (stateRef.current === 'playing' || stateRef.current === 'loading') halt('paused');
+    engine.current?.stop(); held.current = null; painter.reset(); go('idle');
+  }, [go, halt, painter]);
+
   // Đổi tốc độ hay các lớp trong lúc phát
   const { session, scale, levels, voice } = a;
   const prev = useRef<Session | null>(null);
@@ -96,7 +126,9 @@ export function usePlayer(a: Args) {
     else if (e?.playing) e.update(scale, getSeg);
   }, [session, scale, getSeg, halt]);
   useEffect(() => { mixer.current?.setLevels(levels); }, [levels]);
-  useEffect(() => { mixer.current?.setVoice(voice); }, [voice]);
+  const { awake } = a;
+  useEffect(() => { if (awake) void keepAwake(); else { const w = wake.current; wake.current = null; void w?.release().catch(() => undefined); } }, [awake, keepAwake]);
+  useEffect(() => { const m = mixer.current; if (m) void m.setVoice(voice).then(() => setVoiceError(m.bankError)); }, [voice]);
 
   useEffect(() => {
     const timer = setInterval(() => engine.current?.pump(), 25);
@@ -117,5 +149,5 @@ export function usePlayer(a: Args) {
   }, [halt, painter]);
   useEffect(() => () => { engine.current?.stop(); void mixer.current?.ctx.close(); mixer.current = null; engine.current = null; }, []);
 
-  return { state, toggle, toA, seek, painter, voiceError, stop: useCallback(() => halt('idle'), [halt]), probe: useCallback(() => ({ pos: engine.current?.position() ?? null, now: mixer.current?.now() ?? 0 }), []) };
+  return { state, unlock, restore, leave, toggle, toA, seek, painter, voiceError, stop: useCallback(() => halt('idle'), [halt]), probe: useCallback(() => ({ pos: engine.current?.position() ?? null, now: mixer.current?.now() ?? 0 }), []) };
 }

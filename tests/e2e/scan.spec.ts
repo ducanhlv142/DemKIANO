@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 const URL8 = 'http://127.0.0.1:8770/', PRINT = 'tests/fixtures/omr/tiet-tau-tong-hop.png';
 test.skip(process.platform === 'win32' && !process.env.AUDIVERIS_PATH, 'Windows không chạy trực tiếp được tệp .mjs đóng vai Audiveris');
 async function openScan(p: Page, file?: string) {
-  await p.goto(URL8); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Mở ảnh hoặc PDF bản in' }).click();
+  await p.goto(`${URL8}#tap`); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Mở ảnh hoặc PDF bản in' }).click();
   if (file) { await p.getByTestId('scanfile').setInputFiles(file); await expect(p.locator('.prepbox canvas')).toBeVisible(); await expect(p.getByRole('button', { name: /^Nhận dạng/ })).toBeEnabled(); }
 }
 async function recognise(p: Page) { await openScan(p, PRINT); await p.getByRole('button', { name: /^Nhận dạng/ }).click(); await expect(p.getByTestId('left')).toHaveText(/Còn 6\/6 ô chưa duyệt, 1 ô nghi sai/, { timeout: 50_000 }); }
@@ -28,9 +28,10 @@ test('ảnh in: nhận dạng, sửa chùm ba, thêm ô bị sót, duyệt hết
   await p.getByLabel('Tôi đã xem chỗ bị sót').check(); await p.getByLabel('Tên bài').fill('Bài từ ảnh');
   await use.click();
   await expect(p.locator('.scan')).toHaveCount(0); await expect(p.getByTestId('range')).toContainText('Ô 0–6');
+  await expect(p.getByText('Đã lưu bài trên máy này.')).toBeVisible();
   // Tải lại trang vẫn còn bài, khỏi phải duyệt lại
-  await p.reload(); await expect(p.getByTestId('range')).toContainText('Ô 0–6'); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await expect(p.getByRole('button', { name: 'Bài từ ảnh', exact: true })).toBeVisible();
-  await p.getByRole('button', { name: 'Xóa Bài từ ảnh' }).click(); await expect(p.getByText('Bài đã duyệt từ ảnh')).toHaveCount(0);
+  await p.reload(); await expect(p.getByTestId('range')).toContainText('Ô 0–6'); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await expect(p.getByRole('button', { name: /^Bài từ ảnh/ })).toBeVisible();
+  await p.getByRole('button', { name: 'Xóa Bài từ ảnh' }).click(); await p.getByRole('button', { name: 'Xóa Bài từ ảnh' }).click(); await expect(p.getByText('Bài đã lưu trên máy')).toHaveCount(0);
   await expect(p.locator('.osmd svg').first()).toBeVisible(); expect(errs).toEqual([]);
 });
 test('sửa một ô đã duyệt thì phải duyệt lại, hoàn tác trả về như cũ', async ({ page: p }) => {
@@ -64,11 +65,11 @@ test('xoay, chỉnh nghiêng, cắt và dừng giữa chừng', async ({ page: p
   await p.getByRole('button', { name: /^Nhận dạng/ }).click(); await p.getByRole('button', { name: 'Dừng' }).click(); await expect(c).toBeVisible(); await expect(p.locator('.gap[role=alert]')).toHaveCount(0);
 });
 test('không chạy từ dịch vụ local thì nói rõ cách mở, không có nút bấm giả', async ({ page: p }) => {
-  await p.goto('/'); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Mở ảnh hoặc PDF bản in' }).click();
-  await p.getByTestId('scanfile').setInputFiles(PRINT); await expect(p.getByRole('note')).toContainText('KUVKO-doc-anh.cmd'); await expect(p.getByRole('button', { name: /^Nhận dạng/ })).toBeDisabled();
+  await p.goto('/#tap'); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Mở ảnh hoặc PDF bản in' }).click();
+  await p.getByTestId('scanfile').setInputFiles(PRINT); await expect(p.getByRole('note')).toContainText('DemKIANO.bat'); await expect(p.getByRole('button', { name: /^Nhận dạng/ })).toBeDisabled();
 });
 test('trang web lạ không gọi được dịch vụ', async ({ request: q }) => {
   const st = async (h: Record<string, string>) => (await q.get(`${URL8}api/omr/status`, { headers: h })).status();
-  expect(await st({ 'x-kuvko': '1' })).toBe(200); expect(await st({})).toBe(403); expect(await st({ 'x-kuvko': '1', origin: 'http://la.example' })).toBe(403); expect(await st({ 'x-kuvko': '1', host: 'la.example:8770' })).toBe(403);
+  expect(await st({ 'x-demkiano': '1' })).toBe(200); expect(await st({})).toBe(403); expect(await st({ 'x-demkiano': '1', origin: 'http://la.example' })).toBe(403); expect(await st({ 'x-demkiano': '1', host: 'la.example:8770' })).toBe(403);
   expect((await q.get(`${URL8}..%2fpackage.json`)).status()).toBe(404);
 });

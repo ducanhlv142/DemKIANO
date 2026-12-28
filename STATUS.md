@@ -1,27 +1,55 @@
 # Tiến độ (28/12/2026)
 
-Bản đầu (mục 1–7 của yêu cầu) chạy được từ nhập tệp tới âm thanh và giao diện. Mục 8.1 (ảnh và PDF bản in) đã chạy trên Linux. Mục 8.2 trở đi chưa làm.
+Phiên bản 1.0.0 theo đặc tả V3. Bảng trạng thái từng tính năng nằm trong README.
 
 ## Kết quả kiểm thử gần nhất
-Môi trường: Linux, Node 22, Chrome for Testing 159 không màn hình. Typecheck và lint sạch, 72/72 unit, 10/10 đo âm thanh, 22/22 luồng trình duyệt. Bảy luồng đọc ảnh chạy thêm một lượt với Audiveris thật: 7/7.
+Môi trường: Linux, Node 22, Chrome 159 không màn hình. `npm run check` đạt: typecheck, lint, 73/73 unit, 51/51 Playwright (22 đo âm thanh, 22 luồng trình duyệt và đọc ảnh, 7 luồng ngoại tuyến và cập nhật). WebKit không tải được trong môi trường này nên chưa thử.
 
-Đo trên âm thanh đã render (OfflineAudioContext, mục tiêu dưới 15 cent và 20 ms):
+Ngoại tuyến (hồ sơ Chrome thật trên đĩa, tắt máy chủ và bật chế độ offline trước khi mở lại):
+
+- Bộ tải để tập khi mất mạng: khoảng 5 MB. Mỗi giọng tùy chọn thêm 1,3–1,5 MB khi được chọn.
+- Chưa từng bấm phát, mở lại khi mất mạng: phát được bài mẫu, phách, giọng đếm, giọng hát.
+- Bài riêng: lưu, đổi đoạn, tốc độ, khuông, đóng, mở lại khi mất mạng đúng thiết lập và đúng ô đã dừng, không tự phát. Nhập thêm tệp MXL khi mất mạng được. Mọi yêu cầu mạng chỉ là GET tệp của app, không có tên bài hay nội dung.
+- Đổi bản A sang B khi đang lặp: trang không tải lại, không hỏi khi đang phát; tải hỏng thì giữ A; Để sau; tab khác đang tập thì chưa đổi; cập nhật xong bài và tùy chọn còn nguyên.
+- Thiếu một giọng ở lần tải đầu: nói rõ thiếu gì, vẫn tập được, Thử lại thì đủ. Hết chỗ lưu: báo đúng, vẫn tập.
+- 50 vòng bốn ô ở 60: 1000 giây khi đếm lại mỗi vòng, 804 giây khi chỉ đếm vòng đầu.
+- Chạy qua máy chủ thử của Cloudflare (`wrangler dev` 4.177.0): đúng loại tệp, tệp thiếu trả 404, chính sách bảo mật không chặn phần nào của app, ngoại tuyến chạy.
+
+Đo trên âm thanh đã render (mục tiêu dưới 15 cent và 20 ms):
 
 - Clarinet Đô4 viết: 233.08 Hz
 - Dải nửa cung giọng nam (MIDI 41–69): 32 nốt, lệch cao độ lớn nhất 0.2 cent (đo 32 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
+- Dải nửa cung giọng nam2 (MIDI 41–69): 32 nốt, lệch cao độ lớn nhất 0.1 cent (đo 32 nốt đủ dài), lệch mốc vào lớn nhất 5 ms
+- Dải nửa cung giọng nam3 (MIDI 41–69): 32 nốt, lệch cao độ lớn nhất 0.2 cent (đo 32 nốt đủ dài), lệch mốc vào lớn nhất 3 ms
 - Dải nửa cung giọng nu (MIDI 53–85): 36 nốt, lệch cao độ lớn nhất 0.1 cent (đo 36 nốt đủ dài), lệch mốc vào lớn nhất 6 ms
+- Dải nửa cung giọng nu2 (MIDI 53–85): 36 nốt, lệch cao độ lớn nhất 0.2 cent (đo 36 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Dải nửa cung giọng nu3 (MIDI 53–85): 36 nốt, lệch cao độ lớn nhất 0.2 cent (đo 36 nốt đủ dài), lệch mốc vào lớn nhất 3 ms
+- Dải nửa cung giọng tram (MIDI 34–62): 32 nốt, lệch cao độ lớn nhất 0.3 cent (đo 32 nốt đủ dài), lệch mốc vào lớn nhất 14 ms
+- Dải nửa cung giọng tre (MIDI 55–87): 36 nốt, lệch cao độ lớn nhất 0.2 cent (đo 36 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
 - Phách: 16 phách, lệch lớn nhất 3 ms
-- Xướng âm clarinet-si-giang: 16 nốt, lệch cao độ lớn nhất 0.0 cent (đo 16 nốt đủ dài), lệch mốc vào lớn nhất 3 ms
+- Xướng âm clarinet-si-giang: 16 nốt, lệch cao độ lớn nhất 0.1 cent (đo 16 nốt đủ dài), lệch mốc vào lớn nhất 3 ms
 - Xướng âm giọng nam ở 120: 7 nốt, lệch cao độ lớn nhất 1.7 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
 - Xướng âm giọng nam ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
-- Xướng âm giọng nu ở 120: 7 nốt, lệch cao độ lớn nhất 0.7 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng nu ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm nhip-6-8: 21 nốt, lệch cao độ lớn nhất 8.2 cent (đo 21 nốt đủ dài), lệch mốc vào lớn nhất 3 ms
-- Xướng âm sao-vao-lai: 27 nốt, lệch cao độ lớn nhất 0.1 cent (đo 27 nốt đủ dài), lệch mốc vào lớn nhất 7 ms
+- Xướng âm giọng nam2 ở 120: 7 nốt, lệch cao độ lớn nhất 1.8 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 1 ms
+- Xướng âm giọng nam2 ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 1 ms
+- Xướng âm giọng nam3 ở 120: 7 nốt, lệch cao độ lớn nhất 0.9 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 1 ms
+- Xướng âm giọng nam3 ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 1 ms
+- Xướng âm giọng nu ở 120: 7 nốt, lệch cao độ lớn nhất 0.6 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm giọng nu ở 60: 7 nốt, lệch cao độ lớn nhất 0.3 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm giọng nu2 ở 120: 7 nốt, lệch cao độ lớn nhất 0.3 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm giọng nu2 ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm giọng nu3 ở 120: 7 nốt, lệch cao độ lớn nhất 0.6 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm giọng nu3 ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm giọng tram ở 120: 7 nốt, lệch cao độ lớn nhất 0.4 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm giọng tram ở 60: 7 nốt, lệch cao độ lớn nhất 0.0 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm giọng tre ở 120: 7 nốt, lệch cao độ lớn nhất 0.9 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm giọng tre ở 60: 7 nốt, lệch cao độ lớn nhất 0.2 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
+- Xướng âm nhip-6-8: 21 nốt, lệch cao độ lớn nhất 7.7 cent (đo 21 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
+- Xướng âm sao-vao-lai: 27 nốt, lệch cao độ lớn nhất 0.3 cent (đo 27 nốt đủ dài), lệch mốc vào lớn nhất 7 ms
 - Xướng âm violin-ngan-dai: 12 nốt, lệch cao độ lớn nhất 0.8 cent (đo 12 nốt đủ dài), lệch mốc vào lớn nhất 6 ms
 - Đàn mẫu: 7 nốt, lệch cao độ lớn nhất 0.0 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
 
-Nhận dạng tiếng nói (Whisper small) trên clip app xuất ra: "1 2 3 4 Đồ Rê Mì Phá Sơn Lê Sơn" (nam, 60), "1, 2, 3, 4, Đồ Rử Mì Phà! Son lê son!" (nữ, 120). Clip nữ ở 60 bị máy bỏ sót chữ Rê.
+Nhận dạng tiếng nói (Whisper small) trên clip của Nữ 1 và Nam 1, trước lần chỉnh âm cơ bản 28/12: "1 2 3 4 Đồ Rê Mì Phá Sơn Lê Sơn" (nam, 60), "1, 2, 3, 4, Đồ Rử Mì Phà! Son lê son!" (nữ, 120). Clip nữ ở 60 bị máy bỏ sót chữ Rê.
 
 ## Đọc ảnh (Audiveris 5.11.0)
 Bài mẫu in ra 300 DPI rồi đọc lại, so từng nốt với bản gốc:
@@ -41,16 +69,19 @@ Bài mẫu in ra 300 DPI rồi đọc lại, so từng nốt với bản gốc:
 - Dịch vụ local chỉ nghe ở 127.0.0.1, từ chối trang web lạ (kiểm Host, Origin, tiêu đề riêng); chế độ Wi-Fi cần mã trên địa chỉ.
 
 ## Chưa xác minh
-- Tệp `KUVKO-doc-anh.cmd` và đường dẫn Audiveris trên Windows; ảnh chụp bằng điện thoại thật; chế độ Wi-Fi trên điện thoại thật.
+- Ảnh chụp bằng điện thoại thật; chế độ Wi-Fi trên điện thoại thật.
 - Người thật chưa nghe duyệt giọng; cần chú ý Rê và Đô ở nốt cao của giọng nữ.
 - iPhone, Android, Safari, Firefox, pedal, tai nghe Bluetooth, khóa màn hình thật.
 
 ## Việc tiếp theo
 1. Sửa theo góp ý khi nghe và tập thật.
-2. Thêm nhiều giọng xướng âm để chọn (người dùng yêu cầu 28/12/2026).
+2. Phát hành lên Cloudflare theo `docs/PHAT-HANH.md` rồi kiểm tra địa chỉ thật.
 3. Ô kết volta, D.C./D.S.; công cụ thu giọng trong app.
 
 ## Ghi chú kỹ thuật
+- `npm audit` báo 4 mục mức trung bình (glob, minimatch trong workbox-build): chỉ dùng lúc dựng app, không có trong bản phát hành.
+- `DemKIANO.bat`, `Phat-hanh.bat` phải giữ xuống dòng CRLF (đã khóa trong `.gitattributes`).
+- Khóa localStorage vẫn dùng tiền tố `kuvko:` để không mất tùy chọn cũ.
 - Audiveris bỏ hẳn ô nó không hiểu khỏi MusicXML, nên ghép ô với ảnh theo số ô khi số lượng lệch (`matchMeasures`).
 - Audiveris hỏng khi dòng kẻ nghiêng từ khoảng 3 độ, vì vậy `skewOf` tự đo góc trước.
 - OSMD: `drawFromMeasureNumber` lệch một ô khi có ô lấy đà; màn hình duyệt đặt chỉ số ô trực tiếp.

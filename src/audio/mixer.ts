@@ -1,5 +1,5 @@
 import type { Layer } from '../playback/session';
-import { loadBank, type VoiceBank } from './bank';
+import { loadCount, loadVoice, voiceOf, type VoiceBank, type VoiceId } from './bank';
 import { schedule, type Mixer } from './synth';
 import type { Clock } from './engine';
 
@@ -19,18 +19,31 @@ export class LiveMixer implements Clock {
   readonly ctx: AudioContext;
   private m: Mixer;
   private buses;
+  private bank: VoiceBank = { voices: new Map(), count: new Map() };
+  private want: VoiceId = 'nu';
   bankError: string | null = null;
-  readonly ready: Promise<void>;
   constructor(levels: Levels) {
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.buses = buildBuses(this.ctx, levels);
-    this.m = { ctx: this.ctx, bus: this.buses.bus, bank: null, voice: 'nu' };
-    this.ready = loadBank(this.ctx).then((b: VoiceBank) => { this.m.bank = b; }, (e: unknown) => { this.bankError = e instanceof Error ? e.message : String(e); });
+    this.m = { ctx: this.ctx, bus: this.buses.bus, bank: this.bank, voice: 'nu' };
   }
   now() { return this.ctx.currentTime; }
   /** Thời điểm đang thực sự ra loa, theo ước lượng của trình duyệt. */
   heardNow() { const l = this.ctx.outputLatency; return this.ctx.currentTime - (Number.isFinite(l) && l > 0 ? l : this.ctx.baseLatency || 0); }
-  setVoice(v: 'nu' | 'nam') { this.m.voice = v; }
+  /** Nạp giọng đếm và giọng xướng âm rồi mới đổi sang. Đang phát thì giọng cũ hát tiếp tới khi giọng mới sẵn sàng. Không nạp được thì lùi về giọng đang có. */
+  async setVoice(id: VoiceId): Promise<void> {
+    const asked = (this.want = id); let err: string | null = null; const say = (e: unknown) => (e instanceof Error ? e.message : String(e));
+    if (!this.bank.count.size) try { this.bank.count = await loadCount(this.ctx); } catch (e) { err = `Không tải được giọng đếm: ${say(e)}.`; }
+    if (!this.bank.voices.has(id)) try { this.bank.voices.set(id, await loadVoice(this.ctx, id)); } catch (e) {
+      if (this.want !== asked) return;
+      err = `Không tải được giọng ${voiceOf(id).name}: ${say(e)}.`;
+      for (const d of ['nu', 'nam'] as const) if (!this.bank.voices.has(d)) try { this.bank.voices.set(d, await loadVoice(this.ctx, d)); } catch { /* thử giọng kia */ }
+      const alt = (['nu', 'nam'] as const).find((d) => this.bank.voices.has(d));
+      err += alt ? ` Đang hát bằng ${voiceOf(alt).name}.` : ' Đang dùng âm dẫn cao độ, chưa phải xướng âm.'; id = alt ?? id;
+    }
+    if (this.want !== asked) return; // người dùng đã chọn giọng khác trong lúc chờ
+    this.m.voice = id; this.bankError = err;
+  }
   setLevels(levels: Levels) { for (const l of LAYERS) this.buses.bus[l].gain.setTargetAtTime(gainOf(levels[l]), this.ctx.currentTime, 0.015); }
   play: Clock['play'] = (layer, p, s, e) => schedule(this.m, layer, p, s, e);
 }

@@ -1,0 +1,43 @@
+# Thử DemKIANO.bat trên máy Windows sạch của GitHub. Chỉ kiểm thử, không phát hành gì.
+name: Thử tệp chạy trên Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['DemKIANO.bat', 'omr/**', 'tests/windows/**', '.github/workflows/thu-windows.yml']
+permissions:
+  contents: read
+jobs:
+  bat:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ho-so: ['C:\thu\may-thuong', 'C:\thu\Nguyễn Đức']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chạy riêng tệp .bat như người dùng bấm đúp, máy không có Node
+        shell: pwsh
+        env:
+          DEMKIANO_THU: '1'
+          HO_SO: ${{ matrix.ho-so }}
+        run: |
+          New-Item -ItemType Directory -Force "$env:HO_SO\Tải về", "$env:HO_SO\Local" | Out-Null
+          Copy-Item DemKIANO.bat "$env:HO_SO\Tải về\DemKIANO.bat"
+          $node = (Get-Command node).Source
+          $day = $env:Path; $env:LOCALAPPDATA = "$env:HO_SO\Local"; $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          $p = Start-Process "$env:HO_SO\Tải về\DemKIANO.bat" -PassThru -RedirectStandardOutput ra.txt -RedirectStandardError loi.txt
+          $env:Path = $day
+          & $node tests/windows/thu-bat.mjs tests/fixtures/omr/tiet-tau-tong-hop.jpg; $ma = $LASTEXITCODE
+          Get-Content ra.txt, loi.txt -Encoding UTF8; Get-ChildItem "$env:LOCALAPPDATA\DemKIANO", "$env:ProgramData\DemKIANO" -ErrorAction SilentlyContinue | Out-Host
+          Get-Content "$env:LOCALAPPDATA\DemKIANO\cai-dat.log", "$env:ProgramData\DemKIANO\cai-dat.log" -ErrorAction SilentlyContinue | Select-Object -Last 15
+          if ($ma -ne 0) { exit 1 }
+          # Bấm lần hai khi đang chạy: chỉ mở lại trang rồi thoát êm
+          $q = Start-Process "$env:HO_SO\Tải về\DemKIANO.bat" -PassThru; if (-not $q.WaitForExit(60000) -or $q.ExitCode -ne 0) { throw 'Lần hai không thoát êm' }
+          # Tắt rồi mở lại: phải dùng đồ đã cài, lên dưới một phút
+          taskkill /pid $p.Id /t /f | Out-Null; Start-Sleep 3; $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"; $t = Get-Date
+          $p = Start-Process "$env:HO_SO\Tải về\DemKIANO.bat" -PassThru; $env:Path = $day
+          & $node tests/windows/thu-bat.mjs tests/fixtures/omr/tiet-tau-tong-hop.jpg; if ($LASTEXITCODE -ne 0) { exit 1 }
+          "Mở lại và đọc một trang hết $([int]((Get-Date) - $t).TotalSeconds) giây"
+          taskkill /pid $p.Id /t /f | Out-Null

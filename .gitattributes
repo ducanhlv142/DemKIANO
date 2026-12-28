@@ -1,0 +1,5 @@
+*.bat -text
+*.mxl binary
+*.bin binary
+*.wav binary
+*.png binary

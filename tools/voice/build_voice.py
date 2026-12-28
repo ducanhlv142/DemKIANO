@@ -1,6 +1,7 @@
 """Dựng gói giọng xướng âm từ 7 tệp WAV (do re mi fa sol la si).
 
-Dùng: python build_voice.py <thư mục wav> <tiền tố tệp> <id giọng> <midi thấp> <midi cao> <thư mục ra>
+Dùng: python build_voice.py <thư mục wav> <tiền tố tệp> <id giọng> <midi thấp> <midi cao> <thư mục ra> [tỉ lệ formant]
+Tỉ lệ formant: 1 giữ nguyên; lớn hơn 1 nghe trẻ và nhỏ người hơn; nhỏ hơn 1 nghe trầm, dày hơn.
 Mỗi âm tiết được tách thành phụ âm đầu / nguyên âm ngân (vùng lặp) / âm cuối, rồi tổng hợp lại bằng
 WORLD vocoder ở từng cao độ gốc cách nhau STEP bán âm. Trình duyệt chỉ còn dịch tối đa STEP/2 bán âm.
 Cần: numpy scipy soundfile pyworld (setuptools<80).
@@ -53,6 +54,19 @@ def analyse(path, name):
     return dict(a=a, v=v, b=b, sp=sp, ap=ap, hf=hf, low=low, e=e)
 
 
+def warp(d, k):
+    if k == 1:
+        return d
+    n = d['sp'].shape[1]
+    src = np.minimum(np.arange(n) / k, n - 1)
+    lo = src.astype(int)
+    hi = np.minimum(lo + 1, n - 1)
+    t = src - lo
+    d['sp'] = np.exp(np.log(d['sp'][:, lo]) * (1 - t) + np.log(d['sp'][:, hi]) * t).copy(order='C')
+    d['ap'] = (d['ap'][:, lo] * (1 - t) + d['ap'][:, hi] * t).copy(order='C')
+    return d
+
+
 def build(d, name, midi):
     f = 440 * 2 ** ((midi - 69) / 12)
     first = min(d['a'], d['v'] - 12) if name in UNVOICED else d['a']  # /f/ rất nhỏ, đừng để bị cắt mất
@@ -77,16 +91,31 @@ def build(d, name, midi):
         k = (j + 1) / 7
         env[i] = env[i] ** (1 - k) * mean ** k
 
+    # âm cơ bản không được yếu hơn họa âm mạnh nhất quá 6 dB, nếu không tai (và máy đo) dễ nghe thành cao hơn một quãng tám
+    fr = np.arange(env.shape[1]) * SR / 2 / (env.shape[1] - 1)
+    har = np.round(np.arange(1, int(6000 / f) + 1) * f / fr[1]).astype(int)
+    ramp = np.clip((1.75 * f - fr) / (.5 * f), 0, 1)  # chỉ nâng quanh âm cơ bản, bỏ nguyên từ họa âm thứ hai
+
+    clean = 1 - .9 * ramp  # chỗ được nâng phải là âm sạch, không nâng luôn tiếng hơi
+
+    def lift(sp):
+        need = np.clip(sp[:, har].max(axis=1) * 10 ** -.6 / sp[:, har[0]], 1, 10 ** 1.2)  # tối đa 12 dB, nâng nữa thì nguyên âm đổi màu
+        out = sp * need[:, None] ** ramp
+        return (out * (sp[:, har].sum(axis=1) / out[:, har].sum(axis=1))[:, None]).copy(order='C')  # giữ nguyên độ to
+
     def synth(idx, uv):
         sp = env[idx].copy(order='C')
+        q = uv if name in UNVOICED else 0
+        sp[q:] = lift(sp[q:])
         ap = d['ap'][idx].copy(order='C')
         f0 = np.full(len(idx), f)
         if name in UNVOICED:
             f0[:uv] = 0
             ap[:uv] = 1
             ap[uv:] = np.minimum(ap[uv:], .6)
+            ap[uv:] *= clean
         else:
-            ap = np.minimum(ap, .6)
+            ap = np.minimum(ap, .6) * clean
         return pw.synthesize(f0, sp, ap, SR, FP)
 
     y = synth(body, len(cons))
@@ -128,7 +157,7 @@ def build(d, name, midi):
     out = [y]
     info = dict(midi=midi, vowel=c / SR, loopStart=(ls + X) / SR, loopEnd=end / SR)
     if coda:
-        z = synth(coda, 0) if name not in UNVOICED else pw.synthesize(np.full(len(coda), f), d['sp'][coda].copy(order='C'), np.minimum(d['ap'][coda], .6).copy(order='C'), SR, FP)
+        z = synth(coda, 0) if name not in UNVOICED else pw.synthesize(np.full(len(coda), f), lift(d['sp'][coda]), (np.minimum(d['ap'][coda], .6) * clean).copy(order='C'), SR, FP)
         z = z / np.sqrt(np.mean(z[:s2(10)] ** 2)) * .15
         # cắt đầu âm cuối để cùng pha với điểm loopStart, tránh triệt tiêu khi ghép chéo
         n = s2(20)
@@ -143,6 +172,7 @@ def build(d, name, midi):
 
 def main():
     src, prefix, vid, lo, hi, dst = sys.argv[1:7]
+    formant = float(sys.argv[7]) if len(sys.argv) > 7 else 1
     data, items, pos = [], [], 0
     for name in SYL:
         d = analyse(f'{src}/{prefix}{name}.wav', name)
@@ -152,6 +182,7 @@ def main():
             tail = [i for i in range(d['v'] + 25, d['b'] - 8) if hf[i] < base - 5]
             d['nas'] = tail[0] if tail else d['b'] - 24
         print(vid, name, {k: d[k] for k in ('a', 'v', 'b', 'nas') if k in d}, file=sys.stderr)
+        d = warp(d, formant)
         for midi in range(int(lo), int(hi) + 1, STEP):
             parts, info = build(d, name, midi)
             rec = dict(syl=name, **info)

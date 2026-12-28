@@ -1,30 +1,38 @@
-# KUVKO Music
+# DemKIANO
 
 Trợ lý bắt nhịp và xướng âm: mở bản nhạc MusicXML, chọn đoạn, nghe đếm lấy đà, nghe giọng hát tên nốt đúng cao độ, rồi tự chơi với tiếng phách và bè đệm. Chạy hoàn toàn trên máy, không tài khoản, không gửi bản nhạc đi đâu.
 
-## Chạy trên Windows PowerShell
+## Chạy trên Windows: bấm đúp một tệp
 
-Cách nhanh nhất: bấm đúp `kuvko-music.html` (bản một tệp), mở bằng Chrome hoặc Edge.
+Tải [`DemKIANO.bat`](DemKIANO.bat) về máy rồi bấm đúp. Chỉ cần đúng tệp này. Lần đầu nó tự:
 
-Chạy từ mã nguồn, cần [Node.js](https://nodejs.org) 22 trở lên:
+1. tải Node.js bản di động nếu máy chưa có bản đủ mới,
+2. tải app từ kho này và dựng,
+3. tải Audiveris 5.11.0 để đọc ảnh và PDF,
+4. chạy app và mở trình duyệt ở `http://localhost:8765`.
+
+Không cần quyền quản trị và không có câu hỏi nào trong lúc cài. Riêng Windows có thể tự hiện cảnh báo với tệp tải từ mạng ("Windows protected your PC"): bấm **More info** rồi **Run anyway**; tệp .bat không tắt được cảnh báo này. Lần sau bấm đúp là mở ngay; nếu kho có bản mới thì tệp tự lấy bản mới. Đóng cửa sổ đen để tắt app. Mọi thứ nằm trong `%LOCALAPPDATA%\DemKIANO` (hoặc `C:\ProgramData\DemKIANO` khi tên người dùng Windows có dấu); xóa thư mục đó là gỡ sạch.
+
+Bản một tệp `demkiano.html` mở được bằng cách bấm đúp, không cần cài gì, nhưng không đọc ảnh và không lưu ngoại tuyến như trang web.
+
+Đưa lên địa chỉ công khai: xem [docs/PHAT-HANH.md](docs/PHAT-HANH.md).
+
+### Chạy từ mã nguồn
+
+Cần [Node.js](https://nodejs.org) 22.13 trở lên:
 
 ```powershell
-cd kuvko-music
-npm install
-npm run dev            # mở địa chỉ hiện ra, thường là http://localhost:5173
-npm run dev -- --host  # để mở bằng điện thoại cùng Wi-Fi
-npm run build:mot-tep  # tạo lại bản một tệp: dist-single/index.html
+npm ci
+npm run dev            # http://localhost:5173
+npm run dev -- --host  # điện thoại cùng Wi-Fi
+npm run build:mot-tep  # bản một tệp: dist-single/index.html
 ```
 
 ### Đọc ảnh và PDF bản in
 
-Cần một máy tính (Windows, macOS hoặc Linux). Mọi việc chạy trên máy đó, không có ảnh nào được gửi lên mạng.
+Cần máy tính; mọi việc chạy trên máy đó, không có ảnh nào gửi lên mạng. Trên Windows, `DemKIANO.bat` đã lo sẵn. Trên macOS hoặc Linux, tự cài [Audiveris 5.11.0](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) rồi chạy `npm run build; npm run anh`. Trong app: Bài nhạc → **Mở ảnh hoặc PDF bản in**.
 
-1. Cài [Node.js](https://nodejs.org) 22 trở lên.
-2. Tự cài [Audiveris 5.11.0](https://github.com/Audiveris/audiveris/releases/tag/5.11.0): trên Windows tải `Audiveris-5.11.0-windows-x86_64.msi`. Không cần cài Java hay dữ liệu ngôn ngữ. Audiveris là phần mềm miễn phí, giấy phép AGPL-3.0; app không đóng gói kèm mà chỉ gọi bản bạn đã cài.
-3. Bấm đúp `KUVKO-doc-anh.cmd` (hoặc chạy `npm run anh`). Trình duyệt mở `http://localhost:8765`. Trong app: Bài nhạc → **Mở ảnh hoặc PDF bản in**.
-
-Các bước trong app: xoay, chỉnh nghiêng (app tự đo góc), cắt → nhận dạng → duyệt từng ô bên cạnh bản gốc, nghe từng ô, sửa nốt → **Dùng bản này để tập**. Nút này chỉ mở khi mọi ô đã duyệt. Bài đã duyệt được giữ trong trình duyệt để mở lần sau. Bản sai nhiều thì tải MusicXML, sửa trong MuseScore rồi nhập lại ngay ở màn hình duyệt.
+Các bước trong app: xoay, chỉnh nghiêng (app tự đo góc), cắt → nhận dạng → duyệt từng ô bên cạnh bản gốc, nghe từng ô, sửa nốt → **Dùng bản này để tập**. Nút này chỉ mở khi mọi ô đã duyệt. Để dấu **Lưu trên máy này** thì bài được giữ trong trình duyệt cho lần sau. Bản sai nhiều thì tải MusicXML, sửa trong MuseScore rồi nhập lại ngay ở màn hình duyệt.
 
 ```powershell
 npm run anh                                  # chỉ máy này mở được
@@ -42,32 +50,35 @@ npm run e2e
 
 ## Tự kiểm tra trong 3 phút
 
-1. **Một dòng (1 phút).** Mở app, bài *Gió qua đồi* đã chọn sẵn ô 9–12. Bấm **Mẫu rồi tập**, hạ tốc độ, bấm **Phát**. Bạn sẽ nghe một ô đếm, một lượt mẫu có giọng hát, một ô đếm nữa, rồi tới lượt mình. Trong ô 10–11 phách vẫn gõ, dải trên cùng đếm lùi số phách và hiện nốt vào lại (Rê5), sang ô 11 dải đổi vàng "Chuẩn bị". Lượt mới tự bắt đầu, không phải chạm máy.
+1. **Một dòng (1 phút).** Mở app, bấm **Tập thử ngay**. App mở bài *Gió qua đồi*, ô 9–12. Bạn sẽ nghe một ô đếm, một lượt mẫu có giọng hát, một ô đếm nữa, rồi tới lượt mình. Trong ô 10–11 phách vẫn gõ, dải trên cùng đếm lùi số phách và hiện nốt vào lại (Rê5), sang ô 11 dải đổi vàng "Chuẩn bị". Lượt mới tự bắt đầu, không phải chạm máy.
 2. **Hai khuông (1 phút).** Bài nhạc → *Hai khuông trò chuyện*. Tùy chỉnh → Khuông → *Khuông trên*, chế độ Mẫu rồi tập. Tới lượt bạn, chỉ còn khuông dưới làm đệm.
 3. **Tiết tấu (1 phút).** Bài nhạc → *Trống cơ bản*. Giọng đếm suốt đoạn, không có Đô Rê Mi. Sau đó thử *Thuyền nhịp sáu tám*: hai phách lớn mỗi ô; bật "Gõ chia phách" để nghe ba móc đơn.
 
-Muốn nghe riêng giọng: Bài nhạc → *Thử giọng xướng âm*, hoặc mở các tệp trong `clips/`.
+Muốn so và chọn giọng: Bài nhạc → *Chọn và nghe thử giọng xướng âm*, hoặc mở các tệp trong `clips/`.
 
 ## Trạng thái tính năng
 
+**Đã kiểm chứng** nghĩa là có kiểm thử tự động hoặc phép đo chạy thật trên Chrome máy tính, không phải trên điện thoại thật.
+
 | Tính năng | Trạng thái |
 | --- | --- |
-| Nhập .musicxml, .xml, .mxl; từ chối tệp hỏng, ENTITY, đường dẫn ngoài, bom nén | Đã chạy |
-| Chọn đoạn bằng chạm hoặc số ô, lặp, đếm 0/1/2 ô, đổi tốc độ giữa nốt ngân, phát từ ô bất kỳ | Đã chạy |
-| Dẫn nhịp cố định; nghe mẫu rồi tự chơi | Đã chạy |
-| Năm lớp âm lượng riêng: phách, giọng đếm, xướng âm, đàn mẫu phần tôi, bè đệm | Đã chạy |
-| Xướng âm Đô cố định, giọng nữ và nam | Đã chạy; cao độ và mốc đã đo, tên nốt mới được máy nhận dạng kiểm tra, **chưa có người Việt nghe duyệt** |
-| Piano hai khuông, guitar hợp âm, clarinet chuyển âm, trống | Đã chạy với bài mẫu riêng |
-| Ukulele | Có hồ sơ, dùng chung luồng guitar; chưa có bài thử riêng |
-| Dấu nhắc lại đơn, chùm ba, chấm dôi, nối, luyến, lấy đà, đổi tempo | Đã chạy |
-| Gán phím, pedal giả lập bàn phím, bù trễ hình–tiếng | Bàn phím đã chạy; **chưa thử pedal và tai nghe Bluetooth thật** |
-| Ô kết volta, D.C./D.S./Coda | Chưa làm; app cảnh báo số ô trước khi phát và phát theo thứ tự ô viết |
-| Nốt láy, tremolo, fermata | Chưa phát; có ghi chú trong Tùy chỉnh |
-| Công cụ thu giọng ngay trong app | Chưa làm; thay giọng bằng tệp WAV, xem `tools/voice/README.md` |
-| Ảnh JPG/PNG và PDF bản in: xoay, cắt, nhận dạng, duyệt và sửa từng ô, nhập lại MusicXML | Đã chạy trên Linux với Audiveris 5.11.0; **chưa thử trên Windows và với ảnh chụp bằng điện thoại thật** |
-| Cảnh báo ô nghi sai, khuông bị bỏ sót | Thử nghiệm: bắt được lỗi trường độ và khuông sót, không bắt được nốt đọc nhầm cao độ |
-| Bản viết tay, TAB, trống qua ảnh | Không hỗ trợ |
-| Tệp MIDI, đàn MIDI, micro, chấm điểm | Chưa làm |
+| Nhập .musicxml, .xml, .mxl; từ chối tệp hỏng, ENTITY, đường dẫn ngoài, bom nén | Đã kiểm chứng |
+| Tập thử ngay, chọn đoạn, lặp, đếm 0/1/2 ô, đổi tốc độ giữa nốt ngân, phát từ ô bất kỳ | Đã kiểm chứng |
+| Dẫn nhịp cố định; nghe mẫu rồi tự chơi; 50 vòng không trôi | Đã kiểm chứng |
+| Cao độ và mốc vào của 8 giọng xướng âm | Đã kiểm chứng bằng phép đo |
+| Nghe rõ tên nốt, giọng nghe dễ chịu | **Chưa xác minh**: chưa có người nghe duyệt |
+| Piano hai khuông, guitar hợp âm, clarinet chuyển âm, trống | Đã kiểm chứng với bài mẫu |
+| Ukulele | Thử nghiệm: dùng chung luồng guitar, chưa có bài thử riêng |
+| Dấu nhắc lại đơn, chùm ba, chấm dôi, nối, luyến, lấy đà, đổi tempo | Đã kiểm chứng |
+| Lưu bài trên máy, tập tiếp đúng chỗ dừng, xóa một bài hoặc tất cả | Đã kiểm chứng |
+| Tập khi mất mạng, báo phần tải thiếu, cập nhật không ngắt nhịp | Đã kiểm chứng trên Chrome máy tính |
+| Giữ màn hình sáng khi tập | Chưa xác minh trên máy thật |
+| Thêm vào màn hình chính iPhone, Android; Safari; chế độ máy bay | Chưa xác minh |
+| Đọc ảnh và PDF bản in, duyệt và sửa từng ô | Thử nghiệm: đã chạy với Audiveris thật; chưa thử ảnh chụp bằng điện thoại thật |
+| Pedal, tai nghe Bluetooth | Chưa xác minh |
+| Ô kết volta, D.C./D.S./Coda | Chưa làm; app cảnh báo số ô trước khi phát |
+| Nốt láy, tremolo, fermata | Chưa làm; có ghi chú trong Tùy chỉnh |
+| Thu giọng trong app, MIDI, micro, chấm điểm, bản viết tay, TAB | Chưa làm |
 
 ## Giới hạn cần biết
 
@@ -79,8 +90,8 @@ Muốn nghe riêng giọng: Bài nhạc → *Thử giọng xướng âm*, hoặc
 
 ## Cấu trúc
 
-`src/importer` đọc tệp · `src/model` mô hình, phân số chính xác · `src/playback` trình tự phát và các lượt · `src/audio` bộ lập lịch, giọng, âm tổng hợp, dựng ngoại tuyến · `src/ui` giao diện · `omr` dịch vụ local gọi Audiveris. Tên sản phẩm nằm ở `src/config.ts`.
+`src/importer` đọc tệp · `src/model` mô hình, phân số chính xác · `src/playback` trình tự phát và các lượt · `src/audio` bộ lập lịch, giọng, âm tổng hợp, dựng ngoại tuyến · `src/ui` giao diện · `src/pwa` bộ ngoại tuyến và cập nhật · `omr` dịch vụ local gọi Audiveris. Tên sản phẩm nằm ở `src/config.ts`.
 
 ## Giấy phép thành phần
 
-Mã nguồn dùng React, Vite, fflate (MIT), OpenSheetMusicDisplay (BSD-3-Clause), PDF.js (Apache-2.0). Audiveris (AGPL-3.0) do người dùng tự cài, chạy thành tiến trình riêng và không nằm trong gói này; nếu sau này muốn phát hành kèm Audiveris thì phải tuân thủ AGPL cho phần đó. Các bài mẫu tự viết, CC0. Nguồn giọng: `src/voice/NGUON-GIONG.md`.
+Mã nguồn dùng React, Vite, fflate (MIT), Workbox (MIT), OpenSheetMusicDisplay (BSD-3-Clause), PDF.js (Apache-2.0). Audiveris (AGPL-3.0) do người dùng tự cài, chạy thành tiến trình riêng và không nằm trong gói này; nếu sau này muốn phát hành kèm Audiveris thì phải tuân thủ AGPL cho phần đó. Các bài mẫu tự viết, CC0. Nguồn giọng: `src/voice/NGUON-GIONG.md`.

@@ -50,7 +50,7 @@ function voiceXml(src, { staff, voice, measureLen, drum, tieState }) {
 }
 function song({ title, time = [4, 4], key = 0, tempo, beatUnit = 'quarter', dot = false, qpm, parts, marks = {} }) {
   const len = (time[0] * 4) / time[1];
-  let x = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0"><work><work-title>${title}</work-title></work><identification><creator type="composer">KUVKO Music (bài mẫu tự viết)</creator><rights>CC0</rights></identification><part-list>`;
+  let x = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0"><work><work-title>${title}</work-title></work><identification><creator type="composer">DemKIANO (bài mẫu tự viết)</creator><rights>CC0</rights></identification><part-list>`;
   parts.forEach((p, i) => {
     x += `<score-part id="P${i + 1}"><part-name>${p.name}</part-name>`;
     if (p.drum) for (const k in DRUM) x += `<score-instrument id="P-${k}"><instrument-name>${k}</instrument-name></score-instrument>`;

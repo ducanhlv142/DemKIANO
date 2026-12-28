@@ -4,7 +4,7 @@ import { LIMITS } from '../config';
 export class ImportError extends Error {
   constructor(message: string, readonly hint?: string) { super(message); this.name = 'ImportError'; }
 }
-const AUDIVERIS = 'Bản này không đọc được ảnh hay PDF. Hãy chạy app từ thư mục đầy đủ bằng KUVKO-doc-anh.cmd, hoặc tự mở tệp bằng Audiveris (miễn phí), sửa nốt sai, xuất MusicXML rồi nhập vào đây.';
+const AUDIVERIS = 'Bản này không đọc được ảnh hay PDF. Hãy chạy app từ thư mục đầy đủ bằng DemKIANO.bat, hoặc tự mở tệp bằng Audiveris (miễn phí), sửa nốt sai, xuất MusicXML rồi nhập vào đây.';
 
 function decode(b: Uint8Array): string {
   if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b);

@@ -1,15 +1,15 @@
 import type { Segment } from '../playback/session';
-import { loadBank } from './bank';
+import { loadBank, type VoiceId } from './bank';
 import { buildBuses, type Levels } from './mixer';
 import { schedule } from './synth';
 
-export interface OfflineOptions { scale?: number; levels: Levels; voice: 'nu' | 'nam'; sampleRate?: number; tail?: number }
+export interface OfflineOptions { scale?: number; levels: Levels; voice: VoiceId; sampleRate?: number; tail?: number }
 /** Dựng âm thanh ngoại tuyến bằng đúng các hàm phát của chế độ thời gian thực. */
 export async function renderOffline(segments: Segment[], o: OfflineOptions): Promise<AudioBuffer> {
   const scale = o.scale ?? 1, sr = o.sampleRate ?? 44100;
   const dur = segments.reduce((s, x) => s + x.dur / scale, 0) + (o.tail ?? 0.3);
   const ctx = new OfflineAudioContext(1, Math.ceil(dur * sr), sr);
-  const bank = await loadBank(ctx);
+  const bank = await loadBank(ctx, o.voice);
   const { bus } = buildBuses(ctx, o.levels);
   let origin = 0;
   for (const s of segments) {

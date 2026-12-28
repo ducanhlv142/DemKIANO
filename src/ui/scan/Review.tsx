@@ -17,13 +17,13 @@ const fresh = (xml: string, map: (ScanMeasure | null)[]): Snap => ({ xml, map, o
 const parse = (xml: string): { score: Score | null; error: string } => { try { return { score: parseScore(xml), error: '' }; } catch (e) { return { score: null, error: e instanceof Error ? e.message : String(e) }; } };
 
 /** Màn hình duyệt: dòng nhạc gốc ở trên, bản máy đọc ở dưới, sửa từng ô. */
-export function Review({ input, onUse, onBack }: { input: ReviewInput; onUse(xml: string): void; onBack(): void }) {
+export function Review({ input, onUse, onBack }: { input: ReviewInput; onUse(xml: string, keep: boolean): void; onBack(): void }) {
   const { info, pages, lost } = input, missed = [...input.missed, ...lost];
   const [snap, setSnap] = useState<Snap>(() => fresh(new XmlEditor(input.xml, true).toString(), input.map));
   const [past, setPast] = useState<Snap[]>([]);
   const [cur, setCur] = useState(0), [part, setPart] = useState(0), [sel, setSel] = useState(0);
   const [whole, setWhole] = useState(false), [seen, setSeen] = useState(false), [title, setTitle] = useState(input.title), [msg, setMsg] = useState('');
-  const [time, setTime] = useState('');
+  const [time, setTime] = useState(''), [keep, setKeep] = useState(true);
   const audio = useRef<HTMLAudioElement | null>(null), url = useRef('');
   const reup = useRef<HTMLInputElement>(null);
   const { score, error } = useMemo(() => parse(snap.xml), [snap.xml]);
@@ -99,7 +99,8 @@ export function Review({ input, onUse, onBack }: { input: ReviewInput; onUse(xml
       <button type="button" onClick={onBack}>Thoát</button>
       <input aria-label="Tên bài" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Tên bài" />
       <span className="rstat" role="status" data-testid="left">{left ? `Còn ${left}/${n} ô chưa duyệt${warnCount ? `, ${warnCount} ô nghi sai` : ''}` : 'Đã duyệt mọi ô'}</span>
-      <button type="button" className="go" disabled={!ready} onClick={() => onUse(save())}>Dùng bản này để tập</button>
+      <label className="keep"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Lưu trên máy này</label>
+      <button type="button" className="go" disabled={!ready} onClick={() => onUse(save(), keep)}>Dùng bản này để tập</button>
     </div>
     {gap && <div className="gap" role="alert"><div><b>{[input.missed.length ? `Máy bỏ sót ${input.missed.length} khuông nhạc` : '', lost.length ? `Máy bỏ mất ${lost.length} ô` : '', missPages.length ? `Trang ${missPages.map((i) => i + 1).join(', ')} không đọc được` : ''].filter(Boolean).join('. ')}.</b> Bấm "Cả trang" để xem chỗ khoanh đỏ. Bạn có thể thêm ô còn thiếu, hoặc sửa trong MuseScore rồi nhập lại.</div>
       <label><input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} /> Tôi đã xem chỗ bị sót</label></div>}

@@ -1,10 +1,10 @@
 import { freqOf } from '../model/pitch';
 import type { Layer, Payload, Timbre } from '../playback/session';
-import type { VoiceBank } from './bank';
+import type { VoiceBank, VoiceId } from './bank';
 
 /** Một tiếng đã hẹn giờ. Có thể dời điểm kết thúc khi đổi tốc độ giữa nốt ngân. */
 export interface Handle { start: number; end: number; setEnd(end: number, now: number): void; stop(now: number): void }
-export interface Mixer { ctx: BaseAudioContext; bus: Record<Layer, AudioNode>; bank: VoiceBank | null; voice: 'nu' | 'nam' }
+export interface Mixer { ctx: BaseAudioContext; bus: Record<Layer, AudioNode>; bank: VoiceBank | null; voice: VoiceId }
 
 const FADE = 0.012;
 
@@ -105,7 +105,7 @@ export function playCount(m: Mixer, dest: AudioNode, n: number, start: number, e
 
 /** Hát một nốt: phụ âm một lần, nguyên âm lặp tới hạn, âm cuối (Sol) canh khít cuối nốt. */
 export function playSung(m: Mixer, dest: AudioNode, syl: Payload & { kind: 'sing' }, start: number, end: number): Handle {
-  const v = m.bank?.[m.voice];
+  const v = m.bank?.voices.get(m.voice);
   // Ngoài vùng giọng đã kiểm chứng: dùng âm dẫn đúng tần số, không đổi quãng tám.
   if (!v || syl.midi < v.low || syl.midi > v.high) return playTone(m, dest, syl.midi, 'sustain', false, start, end);
   const s = v.syl[syl.syl].reduce((a, b) => (Math.abs(b.midi - syl.midi) < Math.abs(a.midi - syl.midi) ? b : a));

@@ -1,4 +1,5 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { voiceOf, VOICES, type VoiceId } from '../audio/bank';
 import type { Score } from '../model/types';
 import type { Layer, PracticeConfig } from '../playback/session';
 import { NumberBox } from './App';
@@ -9,7 +10,7 @@ const LAYER_NAMES: [Layer, string][] = [['click', 'Tiếng phách'], ['count', '
 const KEY_NAMES: [string, string][] = [['toggle', 'Phát / dừng'], ['toA', 'Về A'], ['slower', 'Chậm hơn'], ['faster', 'Nhanh hơn']];
 interface Props {
   score: Score; prefs: SongPrefs; patch(f: (p: SongPrefs) => SongPrefs): void; setCfg(c: Partial<PracticeConfig>): void;
-  global: GlobalPrefs; setGlobal: Dispatch<SetStateAction<GlobalPrefs>>; autoVoice: 'nu' | 'nam';
+  global: GlobalPrefs; setGlobal: Dispatch<SetStateAction<GlobalPrefs>>; autoVoice: VoiceId; onLab(): void;
   onClose(): void; onProfile(id: string): void; onPart(i: number): void; onClear(): void;
 }
 const Row = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => <label className="row"><span>{label}{hint && <small>{hint}</small>}</span>{children}</label>;
@@ -17,7 +18,7 @@ const Check = ({ label, on, set, hint }: { label: string; on: boolean; set(v: bo
 function Pick<T extends string | number>({ label, value, options, set, hint }: { label: string; value: T; options: [T, string][]; set(v: T): void; hint?: string }) {
   return <Row label={label} hint={hint}><select value={String(value)} onChange={(e) => set(options.find((o) => String(o[0]) === e.target.value)![0])}>{options.map(([v, n]) => <option key={String(v)} value={String(v)}>{n}</option>)}</select></Row>;
 }
-export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoVoice, onClose, onProfile, onPart, onClear }: Props) {
+export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoVoice, onLab, onClose, onProfile, onPart, onClear }: Props) {
   const { cfg, levels } = prefs, part = score.parts[cfg.part]!, prof = profileOf(prefs.profile);
   const [ask, setAsk] = useState(false);
   const voices = cfg.staff ? part.voices[cfg.staff - 1] ?? [] : [];
@@ -58,7 +59,8 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
       {!part.percussion && <>
         <Pick label="Âm đàn mẫu" value={cfg.timbre} options={[['sustain', 'Tổng hợp, ngân đều'], ['pluck', 'Tổng hợp, tắt dần'], ['reed', 'Tổng hợp, kiểu kèn dăm']]} set={(v) => setCfg({ timbre: v })} hint="Âm tổng hợp đơn giản, không mô phỏng nhạc cụ thật" />
         <h3>Xướng âm (Đô cố định)</h3>
-        <Pick label="Giọng" value={prefs.voicePick} options={[['auto', `Tự chọn (${autoVoice === 'nu' ? 'nữ' : 'nam'})`], ['nu', 'Nữ'], ['nam', 'Nam']]} set={(v) => patch((p) => ({ ...p, voicePick: v }))} />
+        <Pick label="Giọng" value={global.voicePick} options={[['auto', `Tự chọn (${voiceOf(autoVoice).name})`], ...VOICES.map((v): [VoiceId, string] => [v.id, v.name])]} set={(voicePick) => setGlobal((g) => ({ ...g, voicePick }))} hint="Dùng cho mọi bài" />
+        <button type="button" className="wide ghost" onClick={onLab}>Nghe thử để so các giọng</button>
         {part.staves > 1 && cfg.staff === 0 && <Pick label="Hát theo khuông" value={cfg.singStaff} options={[[0, 'Mọi khuông'], [1, 'Khuông trên'], [2, 'Khuông dưới']]} set={(v) => setCfg({ singStaff: v })} />}
         <Pick label="Khi có hợp âm, hát" value={cfg.chordPick} options={[['high', 'Nốt cao nhất'], ['low', 'Nốt thấp nhất']]} set={(v) => setCfg({ chordPick: v })} hint="Đây là quy tắc chọn nốt, không phải phân tích giai điệu" />
         <Pick label="Gọi tên nốt theo" value={cfg.nameBy} options={[['written', 'Nốt viết trên khuông'], ['sounding', 'Âm vang thật']]} set={(v) => setCfg({ nameBy: v })} hint={part.transpose ? `Bè này chuyển âm ${part.transpose > 0 ? '+' : '−'}${Math.abs(part.transpose)} bán âm. Âm phát luôn là âm vang.` : 'Chỉ khác nhau với nhạc cụ chuyển âm'} />
@@ -67,6 +69,7 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
 
       <h3>Màn hình và phím</h3>
       <Pick label="Cỡ khuông nhạc" value={prefs.zoom} options={[[0.75, 'Nhỏ'], [1, 'Vừa'], [1.3, 'Lớn'], [1.6, 'Rất lớn']]} set={(v) => patch((p) => ({ ...p, zoom: v }))} />
+      <Check label="Giữ màn hình sáng khi tập" on={global.awake} set={(v) => setGlobal((g) => ({ ...g, awake: v }))} hint={'wakeLock' in navigator ? 'Chỉ trong lúc phát' : 'Trình duyệt này không hỗ trợ; hãy tăng thời gian tự khóa màn hình trong cài đặt máy'} />
       <Check label="Khóa cuộn tự động" on={global.scrollLock} set={(v) => setGlobal((g) => ({ ...g, scrollLock: v }))} />
       <Row label={`Bù hình với tiếng: ${global.offsetMs} ms`} hint="Tai nghe Bluetooth thường trễ 100–300 ms. Tăng số này tới khi đèn phách khớp tiếng. Độ trễ không thể bằng 0; tai nghe dây sát nhịp hơn.">
         <input type="range" min="-100" max="500" step="10" value={global.offsetMs} onChange={(e) => { const offsetMs = Number(e.target.value); setGlobal((g) => ({ ...g, offsetMs })); }} /></Row>
@@ -74,8 +77,8 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
       <p className="hint">Chạm vào ô phím rồi bấm phím mới, hoặc đạp pedal nếu pedal giả lập bàn phím.</p>
 
       <h3>Dữ liệu trên máy</h3>
-      <p className="hint">{store.persistent ? 'Tùy chọn và đoạn tập được nhớ theo từng bài trên thiết bị này.' : 'Trình duyệt không cho lưu; tùy chọn chỉ giữ tới khi đóng trang.'}</p>
-      {ask ? <div className="row"><span>Xóa mọi tùy chọn đã lưu?</span><span className="pair"><button type="button" onClick={() => { onClear(); setAsk(false); }}>Xóa</button><button type="button" onClick={() => setAsk(false)}>Thôi</button></span></div> : <button type="button" className="wide ghost" onClick={() => setAsk(true)}>Xóa dữ liệu đã lưu</button>}
+      <p className="hint">{store.persistent ? 'Tùy chọn, đoạn tập và chỗ dừng được nhớ theo từng bài trên thiết bị này.' : 'Trình duyệt không cho lưu; tùy chọn chỉ giữ tới khi đóng trang.'}</p>
+      {ask ? <div className="row"><span>Xóa mọi tùy chọn và mọi bài đã lưu?</span><span className="pair"><button type="button" onClick={() => { onClear(); setAsk(false); }}>Xóa</button><button type="button" onClick={() => setAsk(false)}>Thôi</button></span></div> : <button type="button" className="wide ghost" onClick={() => setAsk(true)}>Xóa dữ liệu đã lưu</button>}
       {minor.length > 0 && <><h3>Ghi chú về bản nhạc</h3><ul className="hint">{minor.map((w) => <li key={w.text + w.measure}>{w.measure === null ? '' : `Ô ${score.measures[w.measure]!.number}: `}{w.text}</li>)}</ul></>}
     </aside>
   );

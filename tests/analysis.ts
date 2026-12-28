@@ -1,11 +1,12 @@
 /** Đo âm thanh đã render, không dựa vào dữ liệu lập lịch. */
-export function yin(x: Float32Array, sr: number, fmin = 60, fmax = 1200): number {
+export function yin(x: Float32Array, sr: number, fmin = 45, fmax = 1200): number {
   const maxLag = Math.floor(sr / fmin), minLag = Math.floor(sr / fmax), W = Math.min(x.length - maxLag, 2048);
   const d = new Float64Array(maxLag + 1);
   for (let l = 1; l <= maxLag; l++) { let s = 0; for (let i = 0; i < W; i++) { const v = x[i]! - x[i + l]!; s += v * v; } d[l] = s; }
   let sum = 0; const c = new Float64Array(maxLag + 1).fill(1);
   for (let l = 1; l <= maxLag; l++) { sum += d[l]!; c[l] = (d[l]! * l) / (sum || 1); }
-  for (let l = minLag; l < maxLag; l++) if (c[l]! < 0.15 && c[l]! <= c[l + 1]!) return sr / l;
+  // chỗ thấp nhất của thung lũng đầu tiên, không dừng ở gợn nhỏ trên sườn
+  for (let l = minLag; l < maxLag; l++) if (c[l]! < 0.15) { let m = l; for (; l < maxLag && c[l]! < 0.15; l++) if (c[l]! < c[m]!) m = l; return sr / m; }
   let b = minLag; for (let l = minLag; l < maxLag; l++) if (c[l]! < c[b]!) b = l;
   return sr / b;
 }

@@ -1,16 +1,43 @@
-import { cpSync, existsSync } from 'node:fs';
-import { defineConfig } from 'vitest/config';
+import { execSync } from 'node:child_process';
+import { cpSync, existsSync, readFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 // pdf.js cần các tệp giải mã JBIG2/JPEG2000 (hay gặp trong PDF quét) ở địa chỉ cố định.
 for (const d of ['wasm', 'cmaps', 'standard_fonts']) if (!existsSync(`public/pdfjs/${d}`)) cpSync(`node_modules/pdfjs-dist/${d}`, `public/pdfjs/${d}`, { recursive: true });
 
-// "npm run build" ra bản web thường; "npm run build:mot-tep" ra một tệp HTML mở được bằng cách bấm đúp.
+const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+/** Mã bản dựng: DEMKIANO_BAN nếu có, không thì mã commit, không có git thì chỉ còn số phiên bản. */
+function build(): string {
+  if (process.env.DEMKIANO_BAN) return process.env.DEMKIANO_BAN;
+  try { return `${version} (${execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()})`; } catch { return version; }
+}
+/** Bản một tệp không có manifest hay biểu tượng đi kèm, nên bỏ các thẻ trỏ tới chúng. */
+const bare: Plugin = { name: 'bo-the-pwa', transformIndexHtml: { order: 'pre', handler: (h) => h.replace(/<link rel="(icon|apple-touch-icon|manifest)"[^>]*>\n/g, '') } };
+const pwa = () => VitePWA({
+  strategies: 'injectManifest', srcDir: 'src/pwa', filename: 'sw.ts', injectRegister: false, includeManifestIcons: false, manifestFilename: 'manifest.webmanifest',
+  manifest: {
+    id: '/', name: 'DemKIANO', short_name: 'DemKIANO', description: 'Trợ lý bắt nhịp và xướng âm', lang: 'vi', dir: 'ltr', start_url: './', scope: './', display: 'standalone',
+    background_color: '#17211f', theme_color: '#17211f', categories: ['music', 'education'],
+    icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icons/icon-che-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
+  },
+  injectManifest: {
+    globPatterns: ['index.html', 'assets/*.{js,css}', 'giong/{nu,nam,dem}-*.bin', 'icons/*.{png,svg}'],
+    // Đọc ảnh cần dịch vụ trên máy tính nên không nằm trong bộ ngoại tuyến
+    globIgnores: ['assets/ScanFlow-*', 'assets/pdf*'],
+    maximumFileSizeToCacheInBytes: 5_000_000, dontCacheBustURLsMatching: /(assets|giong)\//,
+  },
+});
+
+// "npm run build" ra bản web; "npm run build:mot-tep" ra một tệp HTML mở được bằng cách bấm đúp.
 export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: mode === 'single' ? false : 'public',
-  plugins: mode === 'single' ? [react(), viteSingleFile()] : [react()],
-  build: mode === 'single' ? { outDir: 'dist-single', assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 20_000 } : { outDir: 'dist', chunkSizeWarningLimit: 3000 },
+  define: { __BAN_DUNG__: JSON.stringify(build()) },
+  plugins: mode === 'single' ? [react(), bare, viteSingleFile()] : [react(), pwa()],
+  build: mode === 'single' ? { outDir: 'dist-single', assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 20_000 }
+    : { outDir: 'dist', chunkSizeWarningLimit: 3000, rolldownOptions: { output: { assetFileNames: (a) => (a.names[0]?.endsWith('.bin') ? 'giong/[name]-[hash][extname]' : 'assets/[name]-[hash][extname]') } } },
   test: { environment: 'jsdom', include: ['tests/unit/**/*.test.ts'] },
 }));

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
-<score-partwise version="4.0"><work><work-title>Thuyền nhịp sáu tám</work-title></work><identification><creator type="composer">KUVKO Music (bài mẫu tự viết)</creator><rights>CC0</rights></identification><part-list><score-part id="P1"><part-name>Giọng hát</part-name></score-part></part-list>
+<score-partwise version="4.0"><work><work-title>Thuyền nhịp sáu tám</work-title></work><identification><creator type="composer">DemKIANO (bài mẫu tự viết)</creator><rights>CC0</rights></identification><part-list><score-part id="P1"><part-name>Giọng hát</part-name></score-part></part-list>
 <part id="P1">
 <measure number="1"><attributes><divisions>12</divisions><key><fifths>0</fifths></key><time><beats>6</beats><beat-type>8</beat-type></time><clef number="1"><sign>G</sign><line>2</line></clef></attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><beat-unit-dot/><per-minute>60</per-minute></metronome></direction-type><sound tempo="90"/></direction><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><type>eighth</type></note>
 <note><pitch><step>D</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><type>eighth</type></note>
