@@ -9,14 +9,14 @@ async function openScan(p: Page, file?: string) {
 }
 /** Nhận dạng xong là đứng ở màn hình tập */
 async function toPractice(p: Page) { await openScan(p, PRINT); await p.getByRole('button', { name: /^Nhận dạng/ }).click(); await expect(p.getByTestId('scan-note')).toContainText('Đã đọc xong 6 ô', { timeout: 50_000 }); await expect(p.locator('.scan')).toHaveCount(0); }
-async function recognise(p: Page) { await toPractice(p); await p.getByRole('button', { name: 'Xem và sửa' }).click(); await expect(p.getByTestId('left')).toHaveText('6 ô, 1 ô nghi sai'); }
+async function recognise(p: Page) { await toPractice(p); await p.getByRole('button', { name: 'Xem và sửa' }).click(); await expect(p.getByTestId('left')).toHaveText('6 ô, không có ô nghi sai'); }
 
 test('ảnh in vào thẳng màn hình tập, phát được cả bài, không phải duyệt', async ({ page: p }) => {
   const errs: string[] = []; p.on('pageerror', (e) => errs.push(e.message));
-  await toPractice(p); await expect(p.getByTestId('scan-note')).toContainText('1 ô có thể sai: 1'); await expect(p.getByTestId('scan-note')).toContainText('Máy bỏ sót 1 khuông nhạc');
+  await toPractice(p); await expect(p.getByTestId('scan-note')).toContainText('App tự sửa trường độ ở ô 1.'); await expect(p.getByTestId('scan-note')).toContainText('Máy bỏ sót 1 khuông nhạc');
   await expect(p.getByTestId('range')).toContainText('Ô 0–5'); await expect(p.getByRole('button', { name: /Đô Rê/ })).toHaveAttribute('aria-pressed', 'true');
   await p.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'count', { timeout: 15_000 }); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'play', { timeout: 15_000 });
-  await p.getByRole('button', { name: 'Tạm dừng' }).click(); await p.getByRole('button', { name: 'Đóng' }).click(); await expect(p.getByTestId('scan-note')).toHaveCount(0);
+  await p.getByRole('button', { name: 'Tạm dừng' }).click(); await p.getByRole('button', { name: 'Đóng', exact: true }).click(); await expect(p.getByTestId('scan-note')).toHaveCount(0);
   // Tải lại trang vẫn còn bài
   await p.reload(); await expect(p.getByTestId('range')).toContainText('Ô 0–5'); expect(errs).toEqual([]);
 });
@@ -29,9 +29,13 @@ test('xem lại: sửa chùm ba, thêm ô bị sót rồi tập bằng bản đ�
   const errs: string[] = []; p.on('pageerror', (e) => errs.push(e.message));
   await recognise(p); const cur = p.getByTestId('cur');
   await p.getByRole('button', { name: 'Cả trang' }).click(); await expect(p.locator('.missed')).toHaveCount(1); await p.getByRole('button', { name: 'Cả trang' }).click();
-  await expect(cur).toHaveText('Ô 1'); await expect(p.getByTestId('doubt')).toContainText('dài hơn số chỉ nhịp');
+  // App đã tự đoán chùm ba bị sót số 3; trả lại như máy đọc thì ô lại bị nghi, rồi tự tay sửa
+  await expect(cur).toHaveText('Ô 1'); await expect(p.getByTestId('guess')).toContainText('Đô5, Rê5, Mi5 là chùm ba'); await expect(p.locator('.strip .mbox.cur')).toHaveText('✎');
+  await p.getByRole('button', { name: 'Trả lại như máy đọc' }).click(); await expect(p.getByTestId('guess')).toHaveCount(0); await expect(p.getByTestId('doubt')).toContainText('dài hơn số chỉ nhịp'); await expect(p.getByTestId('left')).toHaveText('6 ô, 1 ô nghi sai');
   for (const i of [0, 1, 2]) { await p.locator('.chips [role=option]').nth(i).click(); await p.getByRole('button', { name: 'chùm 3' }).click(); }
-  await expect(p.getByTestId('doubt')).toHaveCount(0); await expect(p.getByTestId('left')).toHaveText('6 ô, không còn ô nghi sai');
+  await expect(p.getByTestId('doubt')).toHaveCount(0); await expect(p.getByTestId('left')).toHaveText('6 ô, không có ô nghi sai');
+  // Khung đánh dấu chỉ nằm ở các ô của dòng đang xem
+  await expect(p.locator('.engr .mbox')).toHaveCount(await p.locator('.strip .mbox').count());
   for (let i = 0; i < 6; i++) if (await p.getByRole('button', { name: 'Ô sau' }).isEnabled()) await p.getByRole('button', { name: 'Ô sau' }).click();
   await p.getByText('Sửa cả ô, cả bè').click(); await p.getByRole('button', { name: 'Thêm ô trống sau ô này' }).click(); await expect(cur).toHaveText('Ô 6');
   await p.getByRole('button', { name: 'Đổi thành nốt' }).click(); await p.getByRole('button', { name: 'Lên bậc' }).click(); await p.getByRole('button', { name: 'tròn', exact: true }).click();

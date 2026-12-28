@@ -5,7 +5,7 @@ import { beatInfo, buildPerformance, tempoAt, type Beat, type PerfNote, type Per
 
 export type Mode = 'steady' | 'echo';
 export type CountMode = 'leadin' | 'rests' | 'always';
-export type Timbre = 'pluck' | 'sustain' | 'reed';
+export type Timbre = 'pluck' | 'sustain' | 'reed' | 'tranh' | 'tyba';
 export type Layer = 'click' | 'count' | 'sing' | 'model' | 'accomp';
 export interface PracticeConfig {
   from: number; to: number;

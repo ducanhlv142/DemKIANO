@@ -37,24 +37,25 @@ export function tempoAt(score: Score, measure: number, at: Frac = ZERO): number 
   return q;
 }
 
-/** Thứ tự ô sau khi mở dấu nhắc lại đơn trong khoảng [from, to]. */
+/** Thứ tự ô sau khi mở dấu nhắc lại và ô kết thay đổi (lần 1, lần 2…) trong khoảng [from, to]. */
 export function expandOrder(ms: Measure[], from: number, to: number): { order: number[]; notices: string[] } {
   const order: number[] = [], notices: string[] = [];
-  const done = new Map<number, number>();
-  let i = from;
+  /** Đầu đoạn nhắc lại chứa ô i: dấu mở gần nhất, hoặc ngay sau đoạn nhắc lại trước. */
+  const head = (i: number) => { let s = i; while (s > 0 && !ms[s]!.repeatStart && !(ms[s - 1]!.repeatEnd && !ms[s]!.endings) && !(ms[s - 1]!.endings && !ms[s]!.endings)) s--; return s; };
+  let sec = head(from), pass = 1, i = from;
+  const whole = sec === from;
+  if (!whole && ms[from]!.endings) pass = ms[from]!.endings![0]!;
   for (let guard = 0; i <= to && guard < 20000; guard++) {
-    order.push(i);
     const m = ms[i]!;
+    if (i > from && i !== sec && head(i) === i) { sec = i; pass = 1; }
+    if (m.endings && !m.endings.includes(pass)) { if (sec < from) pass = m.endings[0]!; else { i++; continue; } }
+    order.push(i);
     if (m.repeatEnd) {
-      let s = i;
-      while (s > 0 && !ms[s]!.repeatStart && !(s < i && ms[s]!.repeatEnd)) s--;
-      if (s < i && ms[s]!.repeatEnd && !ms[s]!.repeatStart) s++;
-      const volta = ms.slice(s, i + 2).some((x) => x.endings);
-      if (s >= from && !volta) {
-        const c = (done.get(i) ?? 1);
-        if (c < m.repeatEnd) { done.set(i, c + 1); i = s; continue; }
-        done.delete(i);
-      } else if (!volta) notices.push(`Đoạn tập bắt đầu sau dấu nhắc lại của ô ${m.number}, nên đoạn này chỉ chơi một lượt.`);
+      let total = m.repeatEnd;
+      if (m.endings) { let e = i + 1; total = Math.max(...m.endings); while (e < ms.length && ms[e]!.endings && !ms[e]!.repeatStart) total = Math.max(total, ...ms[e++]!.endings!); total = Math.max(total, m.endings.length === 1 && total === 1 ? 2 : total); }
+      if (sec < from) notices.push(`Đoạn tập bắt đầu sau dấu nhắc lại của ô ${m.number}, nên đoạn này chỉ chơi một lượt.`);
+      // Đoạn tập dừng ngay ở ô kết này thì quay lại sẽ không có ô kết của lần sau để chơi
+      else if (pass < total && !(m.endings && i === to && !m.endings.includes(pass + 1))) { pass++; i = sec; continue; }
     }
     i++;
   }

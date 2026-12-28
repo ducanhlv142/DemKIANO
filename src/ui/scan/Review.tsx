@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { renderOffline, toWav } from '../../audio/offline';
-import { pickVoice, VOICES, type VoiceId } from '../../audio/bank';
+import { octaveFor, pickVoice, VOICES, type VoiceId } from '../../audio/bank';
 import { LENGTHS, XmlEditor } from '../../importer/editXml';
+import type { Guess } from '../../importer/autofix';
 import { extractXml } from '../../importer/loadFile';
 import type { ScanInfo, ScanMeasure } from '../../importer/omr';
 import { parseScore } from '../../importer/parseScore';
@@ -12,18 +13,18 @@ import { createOsmd, readLayout, type Layout } from '../scoreLayout';
 import type { FinalPage } from './pages';
 import { missingOf } from './notice';
 
-export interface ReviewInput { xml: string; title: string; map: (ScanMeasure | null)[]; info: ScanInfo; pages: FinalPage[]; missed: { page: number; x: number; y: number; w: number; h: number }[]; lost: ScanMeasure[] }
-interface Snap { xml: string; map: (ScanMeasure | null)[]; ok: boolean[]; edited: boolean[] }
-const fresh = (xml: string, map: (ScanMeasure | null)[]): Snap => ({ xml, map, ok: map.map(() => false), edited: map.map(() => false) });
+export interface ReviewInput { xml: string; title: string; map: (ScanMeasure | null)[]; info: ScanInfo; pages: FinalPage[]; missed: { page: number; x: number; y: number; w: number; h: number }[]; lost: ScanMeasure[]; /** Chỗ app tự đoán ở từng ô */ guess?: (Guess | null)[]; /** Số chỉ nhịp app tự suy vì bản in không đọc được */ time?: string | null }
+interface Snap { xml: string; map: (ScanMeasure | null)[]; ok: boolean[]; edited: boolean[]; guess: (Guess | null)[] }
+const fresh = (xml: string, map: (ScanMeasure | null)[], guess?: (Guess | null)[]): Snap => ({ xml, map, ok: map.map(() => false), edited: map.map(() => false), guess: map.map((_, i) => guess?.[i] ?? null) });
 const parse = (xml: string): { score: Score | null; error: string } => { try { return { score: parseScore(xml), error: '' }; } catch (e) { return { score: null, error: e instanceof Error ? e.message : String(e) }; } };
 
 const on = (vol: number) => ({ vol, mute: false });
 /** Màn hình xem và sửa, không bắt buộc: dòng nhạc gốc ở trên, bản máy đọc ở dưới, sửa từng ô. */
-export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput; voicePick: string; onUse(xml: string, map: (ScanMeasure | null)[]): void; onBack(): void }) {
+export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput; voicePick: string; onUse(xml: string, map: (ScanMeasure | null)[], guess: (Guess | null)[]): void; onBack(): void }) {
   const { info, pages, lost } = input, missed = [...input.missed, ...lost];
-  const [snap, setSnap] = useState<Snap>(() => fresh(new XmlEditor(input.xml, true).toString(), input.map));
+  const [snap, setSnap] = useState<Snap>(() => fresh(new XmlEditor(input.xml, true).toString(), input.map, input.guess));
   const [past, setPast] = useState<Snap[]>([]);
-  const [cur, setCur] = useState(() => Math.max(0, input.map.findIndex((x) => x?.doubt))), [part, setPart] = useState(0), [sel, setSel] = useState(0);
+  const [cur, setCur] = useState(() => { const d = input.map.findIndex((x) => x?.doubt); return d >= 0 ? d : Math.max(0, input.guess?.findIndex(Boolean) ?? 0); }), [part, setPart] = useState(0), [sel, setSel] = useState(0);
   const [whole, setWhole] = useState(false), [title, setTitle] = useState(input.title), [msg, setMsg] = useState('');
   const [time, setTime] = useState(''), [guide, setGuide] = useState(true), [sound, setSound] = useState<'' | 'dung' | 'phat'>('');
   const audio = useRef<HTMLAudioElement | null>(null), url = useRef('');
@@ -58,8 +59,10 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
   /** Sửa ảnh hưởng nhiều ô thì đánh dấu lại các ô đó */
   const editAll = (from: number, f: (e: XmlEditor) => void) => { const e = new XmlEditor(snap.xml); f(e); commit({ ...snap, xml: e.toString(), ok: snap.ok.map((x, i) => x && i < from), edited: snap.edited.map((x, i) => x || i >= from) }); };
   const splice = <T,>(a: T[], i: number, del: number, ...v: T[]) => { const c = [...a]; c.splice(i, del, ...v); return c; };
-  const addMeasure = () => { const e = new XmlEditor(snap.xml); e.insertMeasure(m); commit({ xml: e.toString(), map: splice(snap.map, m + 1, 0, null), ok: splice(snap.ok, m + 1, 0, false), edited: splice(snap.edited, m + 1, 0, true) }); setCur(m + 1); setSel(0); };
-  const delMeasure = () => { if (n < 2) return; const e = new XmlEditor(snap.xml); e.deleteMeasure(m); commit({ xml: e.toString(), map: splice(snap.map, m, 1), ok: splice(snap.ok, m, 1), edited: splice(snap.edited, m, 1) }); go(Math.min(m, n - 2)); };
+  const addMeasure = () => { const e = new XmlEditor(snap.xml); e.insertMeasure(m); commit({ xml: e.toString(), map: splice(snap.map, m + 1, 0, null), ok: splice(snap.ok, m + 1, 0, false), edited: splice(snap.edited, m + 1, 0, true), guess: splice(snap.guess, m + 1, 0, null) }); setCur(m + 1); setSel(0); };
+  const delMeasure = () => { if (n < 2) return; const e = new XmlEditor(snap.xml); e.deleteMeasure(m); commit({ xml: e.toString(), map: splice(snap.map, m, 1), ok: splice(snap.ok, m, 1), edited: splice(snap.edited, m, 1), guess: splice(snap.guess, m, 1) }); go(Math.min(m, n - 2)); };
+  /** Trả riêng ô này về đúng như máy đọc trước khi app tự đoán */
+  const unguess = () => { const g = snap.guess[m]; if (!g) return; const e = new XmlEditor(snap.xml); e.restoreMeasure(m, g.old); commit({ ...snap, xml: e.toString(), guess: snap.guess.map((x, i) => (i === m ? null : x)) }); setSel(0); };
   const undo = () => { const l = past.at(-1); if (l) { setSnap(l); setPast(past.slice(0, -1)); setSel(0); } };
 
   const nextTodo = (ok: boolean[]) => { for (let k = 1; k <= n; k++) { const i = (m + k) % n; if (!ok[i] && doubts[i]!.length) return i; } return -1; };
@@ -77,7 +80,7 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
     try {
       const s = new Session(score, { from: a, to: b, mode: 'steady', loop: false, countBars: guide ? 1 : 0, recount: false, demoOnce: false, part: P, staff: 0, voice: '', singStaff: two ? 1 : 0, chordPick: 'high', nameBy: 'written', countMode: score.parts[P]!.percussion ? 'always' : 'rests', subdivide: false, modelInPlay: false, singInPlay: false, timbre: 'pluck' });
       const voice = VOICES.some((v) => v.id === voicePick) ? (voicePick as VoiceId) : pickVoice(s.sing.map((x) => x.midi!)), say = (vol: number) => ({ vol, mute: !guide });
-      const wav = toWav(await renderOffline([s.at(0), s.at(1)].filter((x) => x !== null), { voice, levels: { click: on(0.6), count: say(0.85), sing: say(0.8), model: on(0.55), accomp: on(0.5) } }));
+      const wav = toWav(await renderOffline([s.at(0), s.at(1)].filter((x) => x !== null), { voice, shift: octaveFor(voice, s.sing.map((x) => x.midi!)), levels: { click: on(0.6), count: say(0.85), sing: say(0.8), model: on(0.55), accomp: on(0.5) } }));
       if (turn.current !== me) return;
       el.src = url.current = URL.createObjectURL(wav); el.onended = hush; await el.play(); if (turn.current === me) setSound('phat');
     } catch (e) { if (turn.current === me) { hush(); setMsg(`Không phát được: ${e instanceof Error ? e.message : String(e)}`); } }
@@ -103,16 +106,16 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
     <div className="rtop">
       <button type="button" onClick={onBack}>{past.length ? 'Thoát, bỏ phần vừa sửa' : 'Quay lại'}</button>
       <input aria-label="Tên bài" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Tên bài" />
-      <span className="rstat" role="status" data-testid="left">{warnCount ? `${n} ô, ${warnCount} ô nghi sai` : `${n} ô, không còn ô nghi sai`}</span>
+      <span className="rstat" role="status" data-testid="left">{warnCount ? `${n} ô, ${warnCount} ô nghi sai` : `${n} ô, không có ô nghi sai`}</span>
       
-      <button type="button" className="go" disabled={!score} onClick={() => onUse(save(), snap.map.map((x, i) => (x && (snap.ok[i] || snap.edited[i]) ? { ...x, doubt: null } : x)))}>Dùng bản này để tập</button>
+      <button type="button" className="go" disabled={!score} onClick={() => onUse(save(), snap.map.map((x, i) => (x && (snap.ok[i] || snap.edited[i]) ? { ...x, doubt: null } : x)), snap.guess)}>Dùng bản này để tập</button>
     </div>
     {missing.length > 0 && <div className="gap" role="note"><div><b>{missing.join('. ')}.</b> Bấm "Cả trang" để xem chỗ khoanh đỏ. Bạn có thể thêm ô còn thiếu, hoặc sửa trong MuseScore rồi nhập lại.</div></div>}
     <div className="rbody">
       <section className="orig" aria-label="Bản gốc">
         <h3>Bản gốc <button type="button" aria-pressed={whole} onClick={() => setWhole(!whole)}>Cả trang</button></h3>
         {whole || !loc ? <WholePages pages={pages} info={info} missed={missed} map={snap.map} cur={m} onPick={go} />
-          : <Strip page={pages[loc.page]!} sys={info.systems[loc.system]!} map={snap.map} a={line.a} b={line.b} cur={m} doubts={doubts} ok={snap.ok} onPick={go} name={name} />}
+          : <Strip page={pages[loc.page]!} sys={info.systems[loc.system]!} map={snap.map} a={line.a} b={line.b} cur={m} doubts={doubts} guess={snap.guess} ok={snap.ok} onPick={go} name={name} />}
       </section>
       <section className="read" aria-label="Bản máy đọc"><h3>Bản máy đọc</h3>
         {score ? <Engraved score={score} a={line.a} b={line.b} cur={m} sel={{ part: P, el: si }} doubts={doubts} ok={snap.ok} onPick={go} onNote={(i, p, el) => { setCur(i); setPart(p); setSel(el); }} /> : <p role="alert">Chưa vẽ được bản này: {error} Bạn có thể hoàn tác hoặc nhập lại bản đã chỉnh.</p>}
@@ -120,6 +123,7 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
       <section className="fix" aria-label="Sửa ô">
         <div className="rnav"><button type="button" onClick={() => go(m - 1)} disabled={!m}>Ô trước</button><strong data-testid="cur">Ô {name(m)}{snap.ok[m] ? ' · đã xem' : ''}</strong><button type="button" onClick={() => go(m + 1)} disabled={m >= n - 1}>Ô sau</button></div>
         {doubts[m]!.length > 0 && <ul className="doubt" data-testid="doubt">{doubts[m]!.map((d) => <li key={d}>{d}</li>)}</ul>}
+        {snap.guess[m] && <div className="guess" data-testid="guess"><p><b>App tự đoán:</b> {snap.guess[m].text.join('; ')}.</p><button type="button" onClick={unguess}>Trả lại như máy đọc</button></div>}
         <div className="acts">{sound ? <button type="button" onClick={hush}>{sound === 'dung' ? 'Đang dựng tiếng, bấm để thôi' : 'Dừng nghe'}</button> : <><button type="button" onClick={() => void listen(m, m)}>Nghe ô này</button><button type="button" onClick={() => void listen(line.a, line.b)}>Nghe cả dòng</button><button type="button" onClick={() => void listen(m, n - 1)}>Nghe từ đây tới hết</button></>}
           <label className="keep"><input type="checkbox" checked={guide} onChange={(e) => { setGuide(e.target.checked); hush(); }} /> Có đếm và đọc nốt</label></div>
         <div className="acts">
@@ -151,14 +155,14 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
 
 interface BoxProps { map: (ScanMeasure | null)[]; cur: number; onPick(i: number): void }
 /** Dải ảnh của đúng dòng nhạc đang duyệt */
-function Strip({ page, sys, map, a, b, cur, doubts, ok, onPick, name }: BoxProps & { page: FinalPage; sys: { x: number; y: number; w: number; h: number }; a: number; b: number; doubts: string[][]; ok: boolean[]; name(i: number): string }) {
+function Strip({ page, sys, map, a, b, cur, doubts, guess, ok, onPick, name }: BoxProps & { page: FinalPage; sys: { x: number; y: number; w: number; h: number }; a: number; b: number; doubts: string[][]; guess: (Guess | null)[]; ok: boolean[]; name(i: number): string }) {
   const host = useRef<HTMLDivElement>(null), pad = Math.max(sys.h * 0.4, sys.w * 0.055);
   const x = Math.max(0, sys.x - pad), y = Math.max(0, sys.y - pad), w = Math.min(page.w, sys.x + sys.w + pad) - x, h = Math.min(page.h, sys.y + sys.h + pad) - y;
   useEffect(() => { host.current?.querySelector('.cur')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [cur]);
   const pc = (v: number, of: number) => `${(v / of) * 100}%`;
   return <div className="strip" ref={host}><div className="stripbox" style={{ aspectRatio: `${w}/${h}` }}>
     <img src={page.url} alt="Dòng nhạc trên bản gốc" draggable={false} style={{ width: pc(page.w, w), left: pc(-x, w), top: pc(-y, h) }} />
-    {map.slice(a, b + 1).map((s, k) => { const i = a + k; return s && <button key={i} type="button" className={`mbox${i === cur ? ' cur' : ''}${ok[i] ? ' ok' : doubts[i]!.length ? ' warn' : ''}`} aria-label={`Ô ${name(i)} trên bản gốc`} style={{ left: pc(s.x - x, w), top: pc(s.y - y - sys.h * 0.12, h), width: pc(s.w, w), height: pc(s.h + sys.h * 0.24, h) }} onClick={() => onPick(i)}><span>{ok[i] ? '✓' : doubts[i]!.length ? '?' : ''}</span></button>; })}
+    {map.slice(a, b + 1).map((s, k) => { const i = a + k; return s && <button key={i} type="button" className={`mbox${i === cur ? ' cur' : ''}${ok[i] ? ' ok' : doubts[i]!.length ? ' warn' : ''}`} aria-label={`Ô ${name(i)} trên bản gốc`} style={{ left: pc(s.x - x, w), top: pc(s.y - y - sys.h * 0.12, h), width: pc(s.w, w), height: pc(s.h + sys.h * 0.24, h) }} onClick={() => onPick(i)}><span>{ok[i] ? '✓' : doubts[i]!.length ? '?' : guess[i] ? '✎' : ''}</span></button>; })}
   </div></div>;
 }
 function WholePages({ pages, info, missed, map, cur, onPick }: BoxProps & { pages: FinalPage[]; info: ScanInfo; missed: ReviewInput['missed'] }) {
@@ -189,6 +193,6 @@ function Engraved({ score, a, b, cur, sel, doubts, ok, onPick, onNote }: { score
   const l = st?.score === score ? st.l : null;
   const key = (x: Score['notes'][number]) => `${x.part}|${x.staff}|${x.measure}|${Math.round((x.onset.n / x.onset.d) * 960)}|${x.written && !score.parts[x.part]!.percussion ? x.written.octave * 7 + 'CDEFGAB'.indexOf(x.written.step) : 'x'}`;
   return <div className="engr" ref={wrap}><div className="paper"><div ref={host} className="osmd" />{err && <p role="alert">Không vẽ được: {err}</p>}
-    <div className="hits">{l && [...l.measures.values()].map((x) => <button key={x.index} type="button" className={`mbox${x.index === cur ? ' cur' : ''}${ok[x.index] ? ' ok' : doubts[x.index]?.length ? ' warn' : ''}`} aria-label={`Ô ${score.measures[x.index]!.number} bản máy đọc`} style={{ left: x.x, top: x.y - 12, width: x.w, height: x.h + 24 }} onClick={() => onPick(x.index)} />)}
+    <div className="hits">{l && [...l.measures.values()].filter((x) => x.index >= a && x.index <= b).map((x) => <button key={x.index} type="button" className={`mbox${x.index === cur ? ' cur' : ''}${ok[x.index] ? ' ok' : doubts[x.index]?.length ? ' warn' : ''}`} aria-label={`Ô ${score.measures[x.index]!.number} bản máy đọc`} style={{ left: x.x, top: x.y - 12, width: x.w, height: x.h + 24 }} onClick={() => onPick(x.index)} />)}
       {l && score.notes.filter((x) => x.measure === cur).map((x) => { const q = l.notes.get(key(x)); return q && <button key={x.id} type="button" className={`nbox${x.part === sel.part && x.el === sel.el ? ' on' : ''}`} aria-label="Chọn nốt" style={{ left: q.x - 3, top: q.y - 3, width: q.w + 6, height: q.h + 6 }} onClick={() => onNote(cur, x.part, x.el)} />; })}</div></div></div>;
 }

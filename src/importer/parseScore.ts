@@ -40,6 +40,19 @@ function parseTime(t: Element): TimeSig | null {
 }
 
 /** MusicXML (score-partwise) → mô hình bản nhạc. */
+/** Trải số lần kết ra mọi ô nằm dưới vạch volta, bù chỗ thiếu số, thiếu vạch đóng hoặc thiếu dấu nhắc lại. */
+function spreadEndings(ms: Measure[], volta: Map<number, number[]>, stops: Set<number>) {
+  let prev: { end: number; max: number } | null = null;
+  for (const [a, given] of [...volta].sort((x, y) => x[0] - y[0])) {
+    const linked: boolean = !!prev && prev.end === a - 1, nums: number[] = given.length ? given : [linked ? prev!.max + 1 : 1];
+    let b = a; while (b < ms.length - 1 && !stops.has(b) && !ms[b]!.repeatEnd && !volta.has(b + 1)) b++;
+    // Vạch không đóng cũng không gặp dấu nhắc lại: chỉ chắc được ô đầu
+    if (!stops.has(b) && !ms[b]!.repeatEnd && !volta.has(b + 1)) b = a;
+    for (let i = a; i <= b; i++) ms[i]!.endings = nums;
+    if (linked && !ms[a - 1]!.repeatEnd) ms[a - 1]!.repeatEnd = 2;
+    prev = { end: b, max: Math.max(...nums) };
+  }
+}
 export function parseScore(xml: string): Score {
   const doc = parseXml(xml, 'bản nhạc');
   const root = doc.documentElement;
@@ -65,6 +78,7 @@ export function parseScore(xml: string): Score {
   const parts: Part[] = [];
   const content: Frac[] = [];
   const implicit: boolean[] = [];
+  const volta = new Map<number, number[]>(), voltaEnd = new Set<number>();
   const nMeasures = kids(partEls[0]!, 'measure').length;
   if (!nMeasures) throw new ImportError('Bản nhạc không có ô nhịp nào.');
 
@@ -163,9 +177,9 @@ export function parseScore(xml: string): Score {
             if (rep?.getAttribute('direction') === 'backward') m.repeatEnd = Math.min(16, Math.max(2, Number(rep.getAttribute('times') ?? 2) || 2));
             const en = kid(e, 'ending');
             if (en) {
-              const nums = (en.getAttribute('number') ?? '').split(/[,\s]+/).map(Number).filter((x) => x > 0);
-              m.endings = nums.length ? nums : m.endings;
-              warn(mi, 'Có ô kết thay đổi (volta). App chưa hỗ trợ: nhạc phát thẳng, bỏ qua dấu nhắc lại quanh chỗ này.', true);
+              const type = en.getAttribute('type');
+              if (type === 'start') volta.set(mi, (en.getAttribute('number') ?? '').split(/[,\s]+/).map(Number).filter((x) => x > 0));
+              else voltaEnd.add(mi);
             }
             break;
           }
@@ -226,6 +240,7 @@ export function parseScore(xml: string): Score {
     parts.push(part);
   });
 
+  spreadEndings(measures, volta, voltaEnd);
   let start = ZERO;
   measures.forEach((m, i) => {
     const c = content[i] ?? ZERO;

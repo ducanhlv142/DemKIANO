@@ -39,7 +39,7 @@ test('mọi bài mẫu vẽ được, tô đúng nốt, không gọi ra ngoài',
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/#tap');
   await page.getByRole('button', { name: 'Bài nhạc' }).click();
-  const names = await page.locator('.songs b').allTextContents(); await page.getByRole('button', { name: 'Đóng' }).click();
+  const names = await page.locator('.songs b').allTextContents(); await page.getByRole('button', { name: 'Đóng', exact: true }).click();
   expect(names).toHaveLength(9);
   for (const n of names) {
     await openSample(page, n); await play(page);
@@ -85,7 +85,7 @@ test('bị gián đoạn thì dừng, tiếp tục có đếm lại một ô', a
 test('nhập tệp: mxl chạy, tệp lỗi báo rõ và giữ bài cũ', async ({ page }) => {
   await page.goto('/#tap'); const f = page.getByTestId('file');
   await f.setInputFiles({ name: 'a.musicxml', mimeType: 'text/xml', buffer: Buffer.from('<score-partwise><part') }); await expect(page.getByRole('alert')).toContainText('lỗi cú pháp');
-  await f.setInputFiles({ name: 'ban-nhac.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await expect(page.getByRole('alert')).toContainText('PDF bị hỏng'); await page.getByRole('button', { name: 'Đóng' }).click();
+  await f.setInputFiles({ name: 'ban-nhac.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await expect(page.getByRole('alert')).toContainText('PDF bị hỏng'); await page.getByRole('button', { name: 'Đóng', exact: true }).click();
   await expect(page.locator('.hits button')).toHaveCount(12);
   await f.setInputFiles({ name: 'k.mxl', mimeType: 'application/zip', buffer: readFileSync('tests/fixtures/kiem-tra-nhip.mxl') });
   await expect(page.getByRole('alert')).toHaveCount(0); await expect(page.locator('.hits button')).toHaveCount(4);
@@ -133,4 +133,14 @@ test('đổi sân khấu khi đang phát: không ngắt nhịp, tải lại vẫ
   }
   await p.getByRole('button', { name: 'Xong' }).click(); await p.getByLabel('Chuyển động nền').selectOption('nhe'); await expect(p.locator('.app')).toHaveAttribute('data-motion', 'nhe');
   await p.reload(); await expect(p.locator('.app')).toHaveAttribute('data-stage', 'roinuoc'); await expect(p.locator('.app')).toHaveAttribute('data-motion', 'nhe'); expect(errs).toEqual([]);
+});
+test('đổi giọng trong Tùy chỉnh có tác dụng ngay khi đang phát, báo đã lưu và còn sau khi tải lại', async ({ page: p }) => {
+  // Ghi lại độ dài mẫu âm đang được phát: mỗi giọng có bộ mẫu riêng
+  await p.addInitScript(() => { const w = window as unknown as { mau: number[] }; w.mau = []; const o = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...a: [number?, number?, number?]) { if (this.loop && this.context instanceof AudioContext) w.mau.push(this.buffer!.length); return o.apply(this, a); }; });
+  await p.goto('/#tap'); await p.getByRole('button', { name: 'Phát', exact: true }).click(); const mau = () => p.evaluate(() => (window as unknown as { mau: number[] }).mau); await expect.poll(async () => (await mau()).length, { timeout: 15_000 }).toBeGreaterThan(2);
+  await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); const say = p.getByTestId('sings'); await expect(say).toContainText('Đang dùng Nữ 1');
+  await p.getByLabel(/^Giọng\s*Dùng cho mọi bài/).selectOption({ label: 'Nam trầm' }); await expect(say).toContainText(/Đang dùng Nam trầm, hát thấp hơn bản nhạc (một|hai) quãng tám/); await expect(p.locator('.apply')).toContainText('Đã áp dụng và lưu');
+  const len = JSON.parse(readFileSync('src/voice/tram.json', 'utf8')).items.map((i: { main: number[] }) => i.main[1]) as number[];
+  await expect.poll(async () => (await mau()).slice(-2).every((x) => len.some((l) => Math.abs(l - x) < 2)), { timeout: 15_000 }).toBe(true); await expect(p.getByRole('button', { name: 'Tạm dừng' })).toBeVisible();
+  await p.getByRole('button', { name: 'Lưu và đóng' }).click(); await p.reload(); await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await expect(p.getByTestId('sings')).toContainText('Đang dùng Nam trầm');
 });
