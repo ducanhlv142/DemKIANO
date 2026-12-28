@@ -22,7 +22,7 @@ $omrTep = 'Audiveris-5.11.0-windowsConsole-x86_64.msi'; $omrMa = '5f1b4e96a12c53
 # Mọi thứ nằm gọn trong một thư mục; muốn gỡ thì xóa thư mục đó. Tên người dùng có dấu làm Audiveris khó đọc đường dẫn nên khi đó dùng ProgramData.
 $kho = Join-Path $env:LOCALAPPDATA 'DemKIANO'
 if ($kho -match '[^\x20-\x7e]') { $kho = Join-Path $env:ProgramData 'DemKIANO' }
-$tam = Join-Path $kho 'tam'; $log = Join-Path $kho 'cai-dat.log'
+$tam = Join-Path $kho 'tam'; $log = Join-Path $kho 'cai-dat.log'; $doi = Join-Path $tam 'doi-ban.txt'
 New-Item -ItemType Directory -Force $tam | Out-Null
 $env:TEMP = $tam; $env:TMP = $tam
 
@@ -43,7 +43,27 @@ function GiaiNen($z, $g) {
   Expand-Archive -LiteralPath $z -DestinationPath $g -Force
 }
 function Xoa($d) { if (Test-Path -LiteralPath $d) { Remove-Item -Recurse -Force -LiteralPath $d } }
-function DangChay { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://127.0.0.1:$port/").Content -match '<title>DemKIANO' } catch { $false } }
+# Bản đang chạy ở cổng của app: $null nếu không có, chuỗi rỗng nếu là bản cũ chưa biết tự khai
+function DangChay { try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://127.0.0.1:$port/"; if ($r.Content -match '<title>DemKIANO') { return "$($r.Headers['x-demkiano-ban'])" } } catch { }; return $null }
+# Tắt bản cũ còn chạy. Chỉ đụng tới đúng tiến trình node đang giữ cổng và đang chạy omr\server.mjs.
+function TatBanCu {
+  $c = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $c) { return }
+  $t = Get-CimInstance Win32_Process -Filter "ProcessId=$($c.OwningProcess)"
+  if ($t.Name -ne 'node.exe' -or $t.CommandLine -notmatch 'omr[\\/]server\.mjs') { throw "Cổng $port đang bị chương trình khác giữ." }
+  Bao 'Đang tắt bản cũ còn chạy...'; Set-Content $doi $t.ProcessId -Encoding ASCII
+  Stop-Process -Force -Id $t.ProcessId
+  for ($i = 0; $i -lt 20 -and (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
+  Start-Sleep 1
+}
+# Dấu của mã nguồn: đổi một tệp là dấu đổi, kể cả khi lấy bản mới bằng git pull hay tự sửa mã.
+function VanTay($app) {
+  $ds = @('src', 'public', 'omr', 'scripts' | Where-Object { Test-Path "$app\$_" } | ForEach-Object { Get-ChildItem -Recurse -File -LiteralPath "$app\$_" })
+  $ds += @('index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts' | Where-Object { Test-Path "$app\$_" } | ForEach-Object { Get-Item -LiteralPath "$app\$_" })
+  $goc = (Get-Item -LiteralPath $app).FullName.TrimEnd('\').Length
+  $dong = $ds | Where-Object { $_.FullName -notmatch '\\public\\pdfjs\\' } | ForEach-Object { $_.FullName.Substring($goc) + ' ' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } | Sort-Object
+  $sha = [Security.Cryptography.SHA256]::Create()
+  return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($dong -join "`n"))).Replace('-', '').Substring(0, 16).ToLower()
+}
 
 function TimNode {
   $n = Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -58,14 +78,24 @@ function TimNode {
   return $d
 }
 function Dung($app) {
-  if (Test-Path "$app\dist\index.html") { return }
-  Bao 'Đang dựng app, khoảng 1 đến 3 phút...'
+  # Chỉ bỏ qua khi bản dựng đúng là của mã nguồn đang có
+  $co = Test-Path "$app\dist\index.html"; $dau = "$app\ban-dung.txt"; $van = VanTay $app
+  if ($co -and (Test-Path $dau) -and (Get-Content $dau -TotalCount 1) -eq $van) { return }
+  Bao $(if ($co) { 'Mã nguồn đã đổi, đang dựng lại app, khoảng 1 đến 3 phút...' } else { 'Đang dựng app, khoảng 1 đến 3 phút...' })
+  $khoa = (Get-FileHash -LiteralPath "$app\package-lock.json" -Algorithm SHA256).Hash; $daCai = "$app\node_modules\demkiano-khoa.txt"
+  $lenh = @('npm.cmd run build'); if (-not (Test-Path $daCai) -or (Get-Content $daCai -TotalCount 1) -ne $khoa) { $lenh = @('npm.cmd ci --no-audit --no-fund') + $lenh }
   Push-Location -LiteralPath $app
   try {
-    foreach ($l in 'npm.cmd ci --no-audit --no-fund', 'npm.cmd run build') {
+    foreach ($l in $lenh) {
       cmd /c "$l >> ""$log"" 2>&1"
       if ($LASTEXITCODE -ne 0) { Get-Content $log -Tail 15 -Encoding UTF8 | Write-Host; throw "Dựng app không thành công. Chi tiết: $log" }
+      if ($l -like '* ci *') { Set-Content $daCai $khoa -Encoding ASCII }
     }
+    Set-Content $dau $van -Encoding ASCII
+  } catch {
+    # Mất mạng giữa chừng thì vẫn mở được bản cũ, nhưng phải nói rõ. Phát hành thì không dùng bản cũ.
+    if ($env:DEMKIANO_PHAT_HANH -or -not (Test-Path "$app\dist\index.html")) { throw }
+    Write-Host "CHÚ Ý: chưa dựng được bản mới nên đang mở BẢN CŨ. $($_.Exception.Message)"
   } finally { Pop-Location }
 }
 function LayApp {
@@ -115,13 +145,20 @@ function PhatHanh {
 
 try {
   if ($env:DEMKIANO_PHAT_HANH) { PhatHanh; exit 0 }
-  if (DangChay) { Write-Host 'DemKIANO đang chạy sẵn, mở lại trang.'; Start-Process "http://localhost:$port/"; exit 0 }
   Write-Host 'DemKIANO: lần đầu sẽ tự tải mọi thứ cần thiết, bạn không phải làm gì. Các lần sau mở ngay.'
   Set-Content $log (Get-Date) -Encoding UTF8
   $env:Path = "$(TimNode);$env:Path"
-  $app = LayApp
+  $app = LayApp; $ban = VanTay $app; $chay = DangChay
+  if ($null -ne $chay) {
+    if ($chay -eq $ban) { Write-Host 'DemKIANO đang chạy sẵn, mở lại trang.'; Start-Process "http://localhost:$port/mo"; exit 0 }
+    TatBanCu
+  }
   try { $env:AUDIVERIS_PATH = TimAudiveris } catch { Write-Host "Chưa cài được Audiveris nên phần đọc ảnh và PDF tạm chưa dùng được; các phần khác vẫn chạy. $($_.Exception.Message)" }
-  $env:DEMKIANO_PORT = "$port"; Bao 'Đang mở DemKIANO trong trình duyệt...'
+  if (Test-Path $doi) { Remove-Item -Force $doi }
+  $env:DEMKIANO_PORT = "$port"; $env:DEMKIANO_DAU = $ban; Bao 'Đang mở DemKIANO trong trình duyệt...'
   & node.exe "$app\omr\server.mjs" --open
-  exit $LASTEXITCODE
+  $ma = $LASTEXITCODE
+  # Bị bản mới hơn thay chỗ: cửa sổ này tự đóng, không báo lỗi
+  if (Test-Path $doi) { exit 0 }
+  exit $ma
 } catch { Write-Host ''; Write-Host "Chưa chạy được: $($_.Exception.Message)"; Write-Host 'Hãy kiểm tra mạng rồi bấm đúp lại tệp này. Phần đã tải xong được giữ lại.'; exit 1 }

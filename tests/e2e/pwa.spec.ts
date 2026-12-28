@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -146,4 +146,25 @@ test('hết chỗ lưu: báo thật, vẫn tập; làm mới bộ ứng dụng k
   await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Trợ giúp và thêm vào màn hình chính' }).click();
   await Promise.all([p.waitForEvent('load'), p.getByRole('button', { name: /^Làm mới bộ ứng dụng/ }).click()]);
   await p.getByRole('button', { name: 'Bài nhạc' }).click(); await expect(p.locator('.mine li')).toHaveCount(1); await p.getByRole('button', { name: 'Trợ giúp và thêm vào màn hình chính' }).click(); await ready(p); await c.close(); await s.down();
+});
+
+test('mở lại bằng DemKIANO.bat sau khi có bản mới: vào thẳng bản mới; tab khác đang tập thì chưa đổi', async () => {
+  const port = '8771', url = `http://127.0.0.1:${port}/`;
+  const serve = async (dir: string, dau: string) => {
+    const s = spawn(process.execPath, ['omr/server.mjs'], { env: { ...process.env, DEMKIANO_PORT: port, DEMKIANO_DIST: dir, DEMKIANO_DAU: dau }, stdio: 'ignore' });
+    await expect.poll(() => fetch(url).then((r) => r.headers.get('x-demkiano-ban'), () => null)).toBe(dau);
+    return () => new Promise((ok) => { s.once('exit', ok); s.kill(); });
+  };
+  const script = (p: Page) => p.locator('script[type=module][src]').first().getAttribute('src'), src = (d: string) => /<script type="module"[^>]*src="([^"]+)"/.exec(readFileSync(join(d, 'index.html'), 'utf8'))![1]!;
+  expect(src(A)).not.toBe(src(B));
+  const open = await profile('mo-lai'), { c, p } = await open(); let stop = await serve(A, 'a'.repeat(16));
+  try {
+    await p.goto(`${url}mo`); await p.waitForURL(url); await ready(p); await p.reload(); expect(await script(p)).toBe(src(A));
+    await stop(); stop = await serve(B, 'b'.repeat(16));
+    // Đúng lỗi người dùng gặp: tải lại trang thường vẫn ra bản cũ
+    await p.reload(); expect(await script(p)).toBe(src(A));
+    await p.getByRole('button', { name: /^Tập thử ngay/ }).click(); await expect(turn(p)).toHaveText('NGHE MẪU', { timeout: 15_000 });
+    const q = await c.newPage(); await q.goto(`${url}mo`); await q.waitForURL(url); expect(await script(q)).toBe(src(A)); await expect(turn(p)).not.toHaveText('SẴN SÀNG');
+    await p.close(); await q.goto(`${url}mo`); await q.waitForURL(url, { timeout: 40_000 }); expect(await script(q)).toBe(src(B)); await ready(q);
+  } finally { await c.close(); await stop(); }
 });

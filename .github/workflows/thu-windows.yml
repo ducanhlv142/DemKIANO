@@ -42,3 +42,39 @@ jobs:
           & $node tests/windows/thu-bat.mjs tests/fixtures/omr/tiet-tau-tong-hop.jpg $p.Id; if ($LASTEXITCODE -ne 0) { exit 1 }
           "Mở lại và đọc một trang hết $([int]((Get-Date) - $t).TotalSeconds) giây"
           taskkill /pid $p.Id /t /f | Out-Null
+  git-pull:
+    # Đúng tình huống người dùng gặp: chạy .bat trong thư mục git, kéo bản mới về, bấm lại khi bản cũ còn đang chạy
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Bản 0b697e8 đang chạy, kéo bản mới rồi bấm đúp lại
+        shell: pwsh
+        env:
+          DEMKIANO_THU: '1'
+        run: |
+          $moi = git rev-parse HEAD; git clone -q . C:\thu\DemKIANO; Set-Location C:\thu\DemKIANO; git checkout -q 0b697e8
+          function Cho($phut, $f) { $het = (Get-Date).AddMinutes($phut); while (-not (& $f)) { if ((Get-Date) -gt $het) { return $false }; Start-Sleep 2 }; return $true }
+          function Trang { try { Invoke-WebRequest -TimeoutSec 5 http://localhost:8765/ } catch { } }
+          function Tien { (Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess }
+          try {
+            $a = Start-Process .\DemKIANO.bat -PassThru -RedirectStandardOutput C:\thu\a.txt; $null = $a.Handle
+            if (-not (Cho 9 { Trang })) { throw 'Bản cũ không lên' }
+            $cu = Get-Content dist\index.html -Raw; $tienCu = Tien
+            git checkout -q $moi; Add-Content index.html '<!-- ban-moi -->'
+            $b = Start-Process .\DemKIANO.bat -PassThru -RedirectStandardOutput C:\thu\b.txt; $null = $b.Handle
+            if (-not (Cho 9 { $r = Trang; $r -and $r.Headers['x-demkiano-ban'] -and $r.Content -match 'ban-moi' })) { throw 'Vẫn là bản cũ sau khi kéo mã mới' }
+            if ((Tien) -eq $tienCu) { throw 'Máy chủ cũ chưa bị thay' }
+            'Đạt: kéo mã mới rồi bấm lại thì ra bản mới, máy chủ cũ đã tắt'
+            # Không đổi gì: bấm lại chỉ mở trang, không dựng, không đổi máy chủ
+            $t = Tien; $q = Start-Process .\DemKIANO.bat -PassThru -RedirectStandardOutput C:\thu\c.txt; $null = $q.Handle
+            if (-not $q.WaitForExit(60000) -or $q.ExitCode -ne 0 -or (Tien) -ne $t -or (Get-Content C:\thu\c.txt -Raw) -match 'đang dựng') { throw 'Bấm lại khi không có gì mới bị sai' }
+            'Đạt: không có gì mới thì chỉ mở lại trang'
+            # Sửa mã tiếp: cửa sổ của bản trước phải tự đóng êm
+            Add-Content index.html '<!-- ban-ba -->'; $d = Start-Process .\DemKIANO.bat -PassThru -RedirectStandardOutput C:\thu\d.txt; $null = $d.Handle
+            if (-not (Cho 5 { $r = Trang; $r -and $r.Content -match 'ban-ba' -and (Tien) -and (Tien) -ne $t })) { throw 'Lần sửa thứ hai không lên' }
+            if (-not $b.WaitForExit(20000) -or $b.ExitCode -ne 0) { throw 'Cửa sổ cũ không đóng êm' }
+            if ((Get-Content C:\thu\d.txt -Raw) -match 'dựng được bản mới') { throw 'Dựng lỗi' }
+            'Đạt: cửa sổ cũ tự đóng êm'
+          } finally { foreach ($f in 'a', 'b', 'c', 'd') { "--- $f"; Get-Content "C:\thu\$f.txt" -Encoding UTF8 -ErrorAction SilentlyContinue } }
