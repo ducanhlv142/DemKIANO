@@ -21,6 +21,9 @@ import { library, type SavedSong } from './library';
 import { store, type GlobalPrefs, type SongPrefs } from './storage';
 import { usePlayer } from './usePlayer';
 import { VoiceLab } from './VoiceLab';
+import { Curtain, Stage } from './stage/Stage';
+import { StageGrid } from './stage/StagePicker';
+import { stageOf, type StageId } from './stage/stages';
 
 // Bản một tệp HTML không có dịch vụ local đi kèm nên không mang theo phần đọc ảnh.
 const CAN_SCAN = import.meta.env.MODE !== 'single';
@@ -30,7 +33,7 @@ const few = (a: string[]) => `ô ${a.slice(0, 6).join(', ')}${a.length > 6 ? ` v
 const isScan = (f: File) => /^image\/|pdf$/.test(f.type) || /\.(pdf|png|jpe?g|webp|hei[cf])$/i.test(f.name);
 
 const LEVELS: Levels = { click: { vol: 0.75, mute: false }, count: { vol: 0.85, mute: false }, sing: { vol: 0.8, mute: false }, model: { vol: 0.55, mute: false }, accomp: { vol: 0.5, mute: false } };
-const GLOBAL: GlobalPrefs = { offsetMs: 0, keys: { toggle: 'Space', toA: 'KeyA', slower: 'Minus', faster: 'Equal' }, voicePick: 'auto', singOctave: 'vua', awake: true, last: null, scrollLock: false };
+const GLOBAL: GlobalPrefs = { offsetMs: 0, keys: { toggle: 'Space', toA: 'KeyA', slower: 'Minus', faster: 'Equal' }, voicePick: 'auto', singOctave: 'vua', awake: true, last: null, scrollLock: false, stage: 'nhung', motion: 'day' };
 
 function defaults(score: Score, part: number, from: number, to: number): SongPrefs {
   const p = score.parts[part]!, id = guessProfile(p, score), pr = profileOf(id);
@@ -64,7 +67,7 @@ export function App() {
   /** Việc cần làm ngay khi bài mới đã vào bộ phát: tự phát, hoặc đứng ở ô đã dừng lần trước. */
   const next = useRef<'phat' | 'mo-lai' | null>('mo-lai');
   const [error, setError] = useState<{ text: string; hint?: string } | null>(null);
-  const [panel, setPanel] = useState<'none' | 'songs' | 'settings' | 'lab' | 'scan' | 'review' | 'help'>('none');
+  const [panel, setPanel] = useState<'none' | 'songs' | 'settings' | 'lab' | 'scan' | 'review' | 'help' | 'stage'>('none');
   const [picking, setPicking] = useState<null | { first: number | null }>(null);
   const [drag, setDrag] = useState(false);
   /** Ảnh và bản máy đọc của lần quét gần nhất, giữ tới khi quét bài khác hoặc đóng trang */
@@ -87,7 +90,9 @@ export function App() {
   const setCfg = useCallback((c: Partial<PracticeConfig>) => patch((p) => ({ ...p, cfg: { ...p.cfg, ...c } })), [patch]);
   const setScale = useCallback((f: (x: number) => number) => patch((p) => ({ ...p, scale: Math.min(SPEED.max, Math.max(SPEED.min, f(p.scale))) })), [patch]);
   useEffect(() => { store.set(`bai:${score.key}`, prefs); }, [score, prefs]);
-  useEffect(() => { store.set('chung', global); painter.scrollLock = global.scrollLock; }, [global, painter]);
+  useEffect(() => { store.set('chung', global); painter.scrollLock = global.scrollLock; painter.lively = global.motion !== 'nhe'; }, [global, painter]);
+  const stage = stageOf(global.stage), setStage = (id: StageId) => setGlobal((g) => ({ ...g, stage: id }));
+  useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', stage.bar); }, [stage]);
 
   const goPractice = useCallback(() => { setHome(false); if (!atPractice()) history.pushState({ tap: 1 }, '', '#tap'); }, []);
   const load = useCallback((make: () => Song, then: 'phat' | 'mo-lai' = 'mo-lai') => {
@@ -186,11 +191,11 @@ export function App() {
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 6000); return () => clearTimeout(t); }, [note]);
 
   return (
-    <div className="app" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
+    <div className="app" data-stage={stage.id} data-motion={global.motion} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) void importFile(f); }}>
+      <Stage key={stage.id} id={stage.id} live />
       <div className="hud" ref={hud} data-testid="hud" data-kind="idle" inert={home}>
         <div className="turn"><strong data-h="turn" /><span data-h="next" /></div>
-        <div className="lamps" data-h="lamps" />
         <div className="note"><strong data-h="main" data-testid="main" /><span data-h="sub" data-testid="sub" /><i className="hold"><i data-h="hold" /></i></div>
         <div className="meta"><span data-h="then" /><span data-h="chord" /><span><b data-h="bar" /> · tốc độ <b data-h="bpm" /></span></div>
       </div>
@@ -211,6 +216,7 @@ export function App() {
         {drag && <div className="drop">Thả tệp .musicxml, .xml, .mxl{CAN_SCAN ? ', ảnh hoặc PDF' : ''} vào đây</div>}
       </main>
 
+      <div className="lamps" data-h="lamps" inert={home} />
       <footer inert={home}>
         <button type="button" className="play" onClick={toggle} aria-label={playing ? 'Tạm dừng' : state === 'idle' ? 'Phát' : 'Tiếp tục'}><Icon d={playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z'} /><span>{playing ? 'Dừng' : state === 'idle' ? 'Phát' : 'Tiếp tục'}</span></button>
         <button type="button" onClick={toA} aria-label="Về đầu đoạn A"><Icon d="M6 5h2.5v14H6zM19 5v14L9.5 12z" /><span>Về A</span></button>
@@ -246,14 +252,16 @@ export function App() {
         <button type="button" className="wide ghost" onClick={() => setPanel('help')}>Trợ giúp và thêm vào màn hình chính</button>
         <button type="button" className="wide ghost" onClick={goHome}>Về màn hình đầu</button>
       </aside>}
-      {panel === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} sings={{ voice, shift, outside, total: midis.length, error: player.voiceError }} playing={playing} onLab={() => { leave(); setPanel('lab'); }} onClose={() => setPanel('none')}
+      {panel === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} sings={{ voice, shift, outside, total: midis.length, error: player.voiceError }} playing={playing} onStage={() => setPanel('stage')} onLab={() => { leave(); setPanel('lab'); }} onClose={() => setPanel('none')}
         onProfile={(id) => { const p = profileOf(id); patch((x) => ({ ...x, profile: id, levels: { ...x.levels, sing: { ...x.levels.sing, mute: !p.sing } }, cfg: { ...x.cfg, timbre: p.timbre, countMode: p.countMode } })); }}
         onPart={(i) => patch((x) => { const d = defaults(score, i, x.cfg.from, x.cfg.to); return { ...x, profile: d.profile, levels: { ...x.levels, sing: { ...x.levels.sing, mute: d.levels.sing.mute } }, cfg: { ...x.cfg, part: i, staff: 0, voice: '', singStaff: d.cfg.singStaff, timbre: d.cfg.timbre, countMode: d.cfg.countMode } }; })}
         onClear={() => { leave(); store.clear(); setSaved([]); setGlobal(GLOBAL); setSong({ score, src: src.kind === 'luu' ? { kind: 'tam', from: 'tep' } : src, prefs: defaults(score, 0, 0, score.measures.length - 1) }); library.clear().catch(() => setError({ text: 'Trình duyệt chưa cho xóa các bài đã lưu.', hint: 'Hãy đóng các tab khác của app rồi thử lại.' })); }} />}
       {panel === 'scan' && ScanFlow && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><ScanFlow files={scanFiles} onClose={() => setPanel('none')} onUse={openScan} /></Suspense>}
       {panel === 'review' && scan && Review && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><div className="scan"><Review input={scan.input} voicePick={global.voicePick} onBack={() => setPanel('none')} onUse={(xml, map, guess) => openScan({ ...scan.input, xml, map, guess }, true)} /></div></Suspense>}
       {panel === 'help' && <Help onClose={() => setPanel('none')} />}
-      {home && <Home last={global.last} onTry={tryNow} onResume={() => { unlock(); void resume(); }} onOpen={() => { goPractice(); setPanel('songs'); }} onHelp={() => setPanel('help')} />}
+      <Curtain key={`man-${stage.id}`} id={stage.id} open={!home} />
+      {home && <Home last={global.last} onTry={tryNow} onResume={() => { unlock(); void resume(); }} onOpen={() => { goPractice(); setPanel('songs'); }} onHelp={() => setPanel('help')} stage={stage.id} onStage={setStage} />}
+      {panel === 'stage' && <aside className="panel" aria-label="Sân khấu"><header><h2>Sân khấu</h2><button type="button" onClick={() => setPanel('settings')}>Xong</button></header><p className="hint">Chạm để đổi ngay, kể cả khi đang phát. Khuông nhạc luôn giữ nền sáng để dễ đọc.</p><StageGrid value={stage.id} onPick={setStage} /></aside>}
       {panel === 'lab' && <VoiceLab pick={global.voicePick} auto={pickVoice(midis)} onPick={(voicePick) => setGlobal((g) => ({ ...g, voicePick }))} onClose={() => setPanel('none')} />}
     </div>
   );

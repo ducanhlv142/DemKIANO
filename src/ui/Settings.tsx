@@ -6,13 +6,14 @@ import { toWav } from '../audio/offline';
 import { previewClip } from './VoiceLab';
 import { NumberBox } from './App';
 import { PROFILES, profileOf } from './profiles';
+import { stageOf } from './stage/stages';
 import { store, type GlobalPrefs, type SongPrefs } from './storage';
 
 const LAYER_NAMES: [Layer, string][] = [['click', 'Tiếng phách'], ['count', 'Giọng đếm'], ['sing', 'Xướng âm'], ['model', 'Đàn mẫu phần tôi'], ['accomp', 'Bè đệm']];
 const KEY_NAMES: [string, string][] = [['toggle', 'Phát / dừng'], ['toA', 'Về A'], ['slower', 'Chậm hơn'], ['faster', 'Nhanh hơn']];
 interface Props {
   score: Score; prefs: SongPrefs; patch(f: (p: SongPrefs) => SongPrefs): void; setCfg(c: Partial<PracticeConfig>): void;
-  global: GlobalPrefs; setGlobal: Dispatch<SetStateAction<GlobalPrefs>>; autoVoice: VoiceId; /** Giọng đang hát thật và quãng tám đang dùng */ sings: { voice: VoiceId; shift: number; outside: number; total: number; error: string | null }; playing: boolean; onLab(): void;
+  global: GlobalPrefs; setGlobal: Dispatch<SetStateAction<GlobalPrefs>>; autoVoice: VoiceId; /** Giọng đang hát thật và quãng tám đang dùng */ sings: { voice: VoiceId; shift: number; outside: number; total: number; error: string | null }; playing: boolean; onLab(): void; onStage(): void;
   onClose(): void; onProfile(id: string): void; onPart(i: number): void; onClear(): void;
 }
 const Row = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => <label className="row"><span>{label}{hint && <small>{hint}</small>}</span>{children}</label>;
@@ -20,7 +21,7 @@ const Check = ({ label, on, set, hint }: { label: string; on: boolean; set(v: bo
 function Pick<T extends string | number>({ label, value, options, set, hint }: { label: string; value: T; options: [T, string][]; set(v: T): void; hint?: string }) {
   return <Row label={label} hint={hint}><select value={String(value)} onChange={(e) => set(options.find((o) => String(o[0]) === e.target.value)![0])}>{options.map(([v, n]) => <option key={String(v)} value={String(v)}>{n}</option>)}</select></Row>;
 }
-export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoVoice, sings, playing, onLab, onClose, onProfile, onPart, onClear }: Props) {
+export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoVoice, sings, playing, onLab, onStage, onClose, onProfile, onPart, onClear }: Props) {
   const { cfg, levels } = prefs, part = score.parts[cfg.part]!, prof = profileOf(prefs.profile);
   const [ask, setAsk] = useState(false), [saved, setSaved] = useState<'' | 'xong' | 'tam'>('');
   // Đổi là áp dụng và ghi vào máy ngay; dòng này chỉ báo lại cho người dùng thấy
@@ -85,6 +86,8 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
       </>}
 
       <h3>Màn hình và phím</h3>
+      <div className="row"><span>Sân khấu<small>{stageOf(global.stage).name}</small></span><button type="button" onClick={onStage}>Đổi sân khấu</button></div>
+      <Pick label="Chuyển động nền" value={global.motion} options={[['day', 'Đầy đủ'], ['nhe', 'Nhẹ']]} set={(motion) => setGlobal((g) => ({ ...g, motion }))} hint="Chọn Nhẹ nếu máy yếu hoặc bạn thấy rối mắt; đèn phách vẫn chạy" />
       <Pick label="Cỡ khuông nhạc" value={prefs.zoom} options={[[0.75, 'Nhỏ'], [1, 'Vừa'], [1.3, 'Lớn'], [1.6, 'Rất lớn']]} set={(v) => patch((p) => ({ ...p, zoom: v }))} />
       <Check label="Giữ màn hình sáng khi tập" on={global.awake} set={(v) => setGlobal((g) => ({ ...g, awake: v }))} hint={'wakeLock' in navigator ? 'Chỉ trong lúc phát' : 'Trình duyệt này không hỗ trợ; hãy tăng thời gian tự khóa màn hình trong cài đặt máy'} />
       <Check label="Khóa cuộn tự động" on={global.scrollLock} set={(v) => setGlobal((g) => ({ ...g, scrollLock: v }))} />

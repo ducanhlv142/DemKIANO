@@ -68,9 +68,10 @@ let busy = false;
 const chan = ON && 'BroadcastChannel' in window ? new BroadcastChannel('demkiano') : null;
 if (chan) chan.onmessage = (e) => { if ((e.data as string) === 'ai-dang-tap' && busy) chan.postMessage('dang-tap'); };
 export const setBusy = (b: boolean) => { busy = b; };
+/** Tab đang tập có thể trả lời chậm khi máy bận, nên chờ đủ lâu rồi mới coi là không có ai. */
 async function otherBusy(): Promise<boolean> {
   if (!chan) return false;
-  return new Promise((ok) => { const c = new BroadcastChannel('demkiano'), t = setTimeout(() => { c.close(); ok(false); }, 400); c.onmessage = (e) => { if ((e.data as string) === 'dang-tap') { clearTimeout(t); c.close(); ok(true); } }; c.postMessage('ai-dang-tap'); });
+  return new Promise((ok) => { const c = new BroadcastChannel('demkiano'), t = setTimeout(() => { c.close(); ok(false); }, 1500); c.onmessage = (e) => { if ((e.data as string) === 'dang-tap') { clearTimeout(t); c.close(); ok(true); } }; c.postMessage('ai-dang-tap'); });
 }
 /** Trả về lời giải thích nếu chưa đổi bản được. */
 export async function applyUpdate(): Promise<string | null> {

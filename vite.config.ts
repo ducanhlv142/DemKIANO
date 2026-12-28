@@ -20,11 +20,11 @@ const pwa = () => VitePWA({
   strategies: 'injectManifest', srcDir: 'src/pwa', filename: 'sw.ts', injectRegister: false, includeManifestIcons: false, manifestFilename: 'manifest.webmanifest',
   manifest: {
     id: '/', name: 'DemKIANO', short_name: 'DemKIANO', description: 'Trợ lý bắt nhịp và xướng âm', lang: 'vi', dir: 'ltr', start_url: './', scope: './', display: 'standalone',
-    background_color: '#17211f', theme_color: '#17211f', categories: ['music', 'education'],
+    background_color: '#330812', theme_color: '#4a0718', categories: ['music', 'education'],
     icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icons/icon-che-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
   },
   injectManifest: {
-    globPatterns: ['index.html', 'assets/*.{js,css}', 'giong/{nu,nam,dem,dem_nam}-*.bin', 'icons/*.{png,svg}'],
+    globPatterns: ['index.html', 'assets/*.{js,css,woff2}', 'giong/{nu,nam,dem,dem_nam}-*.bin', 'icons/*.{png,svg}'],
     // Đọc ảnh cần dịch vụ trên máy tính nên không nằm trong bộ ngoại tuyến
     globIgnores: ['assets/ScanFlow-*', 'assets/pdf*'],
     maximumFileSizeToCacheInBytes: 5_000_000, dontCacheBustURLsMatching: /(assets|giong)\//,

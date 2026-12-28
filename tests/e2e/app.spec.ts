@@ -122,6 +122,18 @@ test('đường phát trực tiếp có tiếng, dừng thì im, đổi tốc đ
   for (let i = 0; i < 6; i++) { await page.getByRole('button', { name: i % 2 ? 'Nhanh hơn' : 'Chậm hơn' }).click(); await page.waitForTimeout(120); expect(await peak()).toBeLessThan(1); }
   await page.getByRole('button', { name: 'Tạm dừng' }).click(); await page.waitForTimeout(1000); expect(await peak()).toBeLessThan(1e-4);
 });
+test('đổi sân khấu khi đang phát: không ngắt nhịp, tải lại vẫn nhớ, tắt chuyển động được', async ({ page: p }) => {
+  const errs: string[] = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto('/'); await expect(p.locator('.app')).toHaveAttribute('data-stage', 'nhung');
+  await p.getByRole('button', { name: /^Tập thử ngay/ }).click(); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'demo', { timeout: 15_000 });
+  await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await p.getByRole('button', { name: 'Đổi sân khấu' }).click();
+  for (const [name, id] of [['Câu lạc bộ jazz', 'jazz'], ['Nhà hát ban ngày', 'nhahat'], ['Đêm trăng', 'trang'], ['Phố đèn lồng', 'denlong'], ['Múa rối nước', 'roinuoc']] as const) {
+    await p.getByRole('button', { name: `Sân khấu ${name}` }).click(); await expect(p.locator('.app')).toHaveAttribute('data-stage', id);
+    await expect(p.getByRole('button', { name: 'Tạm dừng' })).toBeVisible(); await expect(p.locator('.osmd svg').first()).toBeVisible();
+  }
+  await p.getByRole('button', { name: 'Xong' }).click(); await p.getByLabel('Chuyển động nền').selectOption('nhe'); await expect(p.locator('.app')).toHaveAttribute('data-motion', 'nhe');
+  await p.reload(); await expect(p.locator('.app')).toHaveAttribute('data-stage', 'roinuoc'); await expect(p.locator('.app')).toHaveAttribute('data-motion', 'nhe'); expect(errs).toEqual([]);
+});
 test('đổi giọng trong Tùy chỉnh có tác dụng ngay khi đang phát, báo đã lưu và còn sau khi tải lại', async ({ page: p }) => {
   // Ghi lại độ dài mẫu âm đang được phát: mỗi giọng có bộ mẫu riêng
   await p.addInitScript(() => { const w = window as unknown as { mau: number[] }; w.mau = []; const o = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...a: [number?, number?, number?]) { if (this.loop && this.context instanceof AudioContext) w.mau.push(this.buffer!.length); return o.apply(this, a); }; });

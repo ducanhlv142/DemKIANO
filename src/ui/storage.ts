@@ -1,11 +1,12 @@
 import type { VoiceId } from '../audio/bank';
 import type { Levels } from '../audio/mixer';
 import type { PracticeConfig } from '../playback/session';
+import type { Motion, StageId } from './stage/stages';
 
 export interface SongPrefs { cfg: PracticeConfig; scale: number; levels: Levels; profile: string; soloView: boolean; zoom: number }
 /** Bài mở gần nhất: bài mẫu hoặc bài đã lưu trên máy. */
 export interface LastSong { kind: 'mau' | 'luu'; id: string; title: string; range: string; bpm: string }
-export interface GlobalPrefs { offsetMs: number; keys: Record<string, string>; voicePick: 'auto' | VoiceId; /** Hát ở quãng tám vừa giọng, hay đúng quãng tám bản nhạc */ singOctave: 'vua' | 'goc'; awake: boolean; last: LastSong | null; scrollLock: boolean }
+export interface GlobalPrefs { offsetMs: number; keys: Record<string, string>; voicePick: 'auto' | VoiceId; /** Hát ở quãng tám vừa giọng, hay đúng quãng tám bản nhạc */ singOctave: 'vua' | 'goc'; awake: boolean; last: LastSong | null; scrollLock: boolean; stage: StageId; motion: Motion }
 const P = 'kuvko:';
 const mem = new Map<string, string>();
 /** Ghi vào localStorage; nếu trình duyệt chặn thì giữ tạm trong bộ nhớ, app vẫn chạy. */
