@@ -41,4 +41,4 @@ await p.getByRole('button', { name: 'Phát', exact: true }).click(); await loud(
 const fonts = await p.evaluate(async () => { await document.fonts.ready; return [...document.fonts].map((f) => `${f.family} ${f.status}`); }); console.log('Phông:', fonts); must(!fonts.some((f) => f.endsWith('error')), 'phông không lỗi');
 await c.close(); must(!errs.length, `không có lỗi trang, tệp thiếu hay kết nối ra ngoài ${errs.join('; ')}`);
 ({ c, p } = await open(true)); await p.goto(U); await tryNow(p); ok('ngắt mạng, mở lại vẫn tập được, có tiếng'); await c.close();
-console.log(`Trang đang chạy tệp ${js}`);
+console.log(`Bản đang công khai: ${/\d+\.\d+\.\d+ \([0-9a-f]{7,}\)/.exec(a.x)?.[0] ?? 'không rõ mã'}`);
