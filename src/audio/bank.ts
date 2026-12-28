@@ -84,6 +84,6 @@ export function pickVoice(midis: number[]): VoiceId {
 export function octaveFor(id: VoiceId, midis: number[]): number {
   if (!midis.length) return 0;
   const v = voiceOf(id), med = [...midis].sort((a, b) => a - b)[midis.length >> 1]!;
-  const score = (k: number) => 100 * (midis.filter((m) => m + k >= v.low && m + k <= v.high).length / midis.length) - Math.abs(med + k - v.mid);
+  const score = (k: number) => 300 * (midis.filter((m) => m + k >= v.low && m + k <= v.high).length / midis.length) - Math.abs(med + k - v.mid);
   return [0, -12, -24, 12, 24, -36].reduce((a, b) => (score(b) > score(a) ? b : a));
 }

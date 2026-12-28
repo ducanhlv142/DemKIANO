@@ -65,7 +65,7 @@ Muốn so và chọn giọng: Bài nhạc → *Chọn và nghe thử giọng xư
 | Nhập .musicxml, .xml, .mxl; từ chối tệp hỏng, ENTITY, đường dẫn ngoài, bom nén | Đã kiểm chứng |
 | Tập thử ngay, chọn đoạn, lặp, đếm 0/1/2 ô, đổi tốc độ giữa nốt ngân, phát từ ô bất kỳ | Đã kiểm chứng |
 | Dẫn nhịp cố định; nghe mẫu rồi tự chơi; 50 vòng không trôi | Đã kiểm chứng |
-| Cao độ và mốc vào của 8 giọng xướng âm | Đã kiểm chứng bằng phép đo |
+| Cao độ và mốc vào của 6 giọng xướng âm | Đã kiểm chứng bằng phép đo |
 | Nghe rõ tên nốt, giọng nghe dễ chịu | **Chưa đạt**: người dùng nghe bản cũ thấy dính chữ; bản dựng lại chưa được nghe duyệt |
 | Piano hai khuông, guitar hợp âm, clarinet chuyển âm, trống | Đã kiểm chứng với bài mẫu |
 | Ukulele | Thử nghiệm: dùng chung luồng guitar, chưa có bài thử riêng |
