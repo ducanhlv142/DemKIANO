@@ -43,7 +43,7 @@ function GiaiNen($z, $g) {
   Expand-Archive -LiteralPath $z -DestinationPath $g -Force
 }
 function Xoa($d) { if (Test-Path -LiteralPath $d) { Remove-Item -Recurse -Force -LiteralPath $d } }
-function DangChay { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://localhost:$port/").Content -match '<title>DemKIANO' } catch { $false } }
+function DangChay { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://127.0.0.1:$port/").Content -match '<title>DemKIANO' } catch { $false } }
 
 function TimNode {
   $n = Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1

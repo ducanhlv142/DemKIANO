@@ -15,6 +15,8 @@ Ngoại tuyến (hồ sơ Chrome thật trên đĩa, tắt máy chủ và bật 
 - 50 vòng bốn ô ở 60: 1000 giây khi đếm lại mỗi vòng, 804 giây khi chỉ đếm vòng đầu.
 - Chạy qua máy chủ thử của Cloudflare (`wrangler dev` 4.177.0): đúng loại tệp, tệp thiếu trả 404, chính sách bảo mật không chặn phần nào của app, ngoại tuyến chạy.
 
+`DemKIANO.bat` trên máy Windows Server của GitHub không có Node trong PATH, chỉ có mình tệp .bat (workflow `thu-windows.yml`, hai hồ sơ: tên thường và tên có dấu): tự tải Node, app, Audiveris, mở trang và đọc được một trang nhạc in. Lần đầu khoảng 3–4 phút, không hỏi gì. Chưa thử `Phat-hanh.bat` với tài khoản thật và chưa thử Windows 10/11 của người dùng.
+
 Đo trên âm thanh đã render (mục tiêu dưới 15 cent và 20 ms):
 
 - Clarinet Đô4 viết: 233.08 Hz
