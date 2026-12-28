@@ -1,0 +1,146 @@
+import { num, sub } from '../model/fraction';
+import { SYLLABLE, type Syllable } from '../model/pitch';
+import type { Score } from '../model/types';
+import { beatInfo, buildPerformance, tempoAt, type Beat, type PerfNote, type Performance } from './performance';
+
+export type Mode = 'steady' | 'echo';
+export type CountMode = 'leadin' | 'rests' | 'always';
+export type Timbre = 'pluck' | 'sustain' | 'reed';
+export type Layer = 'click' | 'count' | 'sing' | 'model' | 'accomp';
+export interface PracticeConfig {
+  from: number; to: number;
+  mode: Mode;
+  loop: boolean;
+  countBars: 0 | 1 | 2;
+  recount: boolean;
+  /** Chỉ nghe mẫu ở vòng đầu */
+  demoOnce: boolean;
+  part: number;
+  /** 0 = mọi khuông */
+  staff: number;
+  /** '' = mọi bè trong khuông */
+  voice: string;
+  /** Khuông để hát khi tập nhiều khuông, 0 = theo phần tập */
+  singStaff: number;
+  chordPick: 'high' | 'low';
+  nameBy: 'written' | 'sounding';
+  countMode: CountMode;
+  subdivide: boolean;
+  modelInPlay: boolean;
+  singInPlay: boolean;
+  timbre: Timbre;
+}
+export type Payload =
+  | { kind: 'click'; accent: 0 | 1 | 2 }
+  | { kind: 'count'; n: number }
+  | { kind: 'sing'; syl: Syllable; midi: number }
+  | { kind: 'tone'; midi: number; timbre: Timbre; legato: boolean }
+  | { kind: 'perc'; sound: string };
+/** Thời gian tính bằng giây ở tốc độ gốc của bản nhạc, từ đầu lượt. */
+export interface Ev { id: string; t: number; d: number; layer: Layer; p: Payload }
+export type SegKind = 'count' | 'demo' | 'play';
+export interface Segment { kind: SegKind; dur: number; events: Ev[]; beats: Beat[]; next: SegKind | null }
+
+export const inPractice = (c: PracticeConfig, n: { part: number; staff: number; voice: string }) =>
+  n.part === c.part && (c.staff === 0 || n.staff === c.staff) && (c.voice === '' || n.voice === c.voice);
+
+/** Dòng để hát: tại mỗi thời điểm chọn đúng một nốt theo quy tắc cao nhất/thấp nhất. */
+export function singLine(perf: Performance, c: PracticeConfig): PerfNote[] {
+  const pool = perf.notes.filter((n) => n.midi !== null && inPractice(c, n) && (c.singStaff === 0 || c.staff !== 0 || n.staff === c.singStaff));
+  const out: PerfNote[] = [];
+  for (const n of pool) {
+    const last = out.at(-1);
+    if (last && last.t === n.t) { if (c.chordPick === 'high' ? n.midi! > last.midi! : n.midi! < last.midi!) out[out.length - 1] = n; }
+    else out.push(n);
+  }
+  return out.map((n, i) => { const nx = out[i + 1]; return nx && nx.t < n.t + n.d ? { ...n, d: nx.t - n.t } : n; });
+}
+export const nameOf = (n: PerfNote, c: PracticeConfig) => (c.nameBy === 'written' ? n.written : n.sounding);
+
+/** Các khoảng lặng của phần tập, dùng cho báo vào lại và đếm khi nghỉ. */
+export function restSpans(perf: Performance, c: PracticeConfig): { t: number; end: number; next: PerfNote | null }[] {
+  const mine = perf.notes.filter((n) => inPractice(c, n));
+  const out = []; let cover = 0;
+  for (const n of mine) { if (n.t > cover + 1e-6) out.push({ t: cover, end: n.t, next: n }); cover = Math.max(cover, n.t + n.d); }
+  if (cover < perf.dur - 1e-6) out.push({ t: cover, end: perf.dur, next: null });
+  return out;
+}
+
+export class Session {
+  readonly perf: Performance;
+  readonly rests;
+  readonly sing: PerfNote[];
+  readonly practice: PerfNote[];
+  readonly count: Segment | null;
+  private readonly demo: Segment;
+  private readonly play: Segment;
+  constructor(readonly score: Score, readonly cfg: PracticeConfig) {
+    this.perf = buildPerformance(score, cfg.from, cfg.to);
+    this.practice = this.perf.notes.filter((n) => inPractice(cfg, n));
+    this.rests = restSpans(this.perf, cfg);
+    this.sing = singLine(this.perf, cfg);
+    this.count = cfg.countBars ? this.countSegment(cfg.countBars, cfg.from) : null;
+    this.demo = this.music('demo');
+    this.play = this.music('play');
+  }
+  /** Các lượt trong một vòng */
+  private cycle(i: number): SegKind[] {
+    const c = this.cfg, demo = c.mode === 'echo' && (i === 0 || !c.demoOnce);
+    const lead = this.count && (i === 0 || c.recount);
+    return [...(demo ? [...(lead ? ['count' as const] : []), 'demo' as const] : []), ...(this.count && (demo ? c.recount : lead) ? ['count' as const] : []), 'play'];
+  }
+  /** Lượt thứ i kể từ lúc bấm phát; null là hết. */
+  at(i: number): Segment | null {
+    let k = i, cyc = 0;
+    for (;;) {
+      const c = this.cycle(cyc);
+      if (k < c.length) {
+        const kind = c[k]!;
+        const after = c.slice(k + 1).concat(this.cfg.loop ? this.cycle(cyc + 1) : []).find((x) => x !== 'count') ?? null;
+        const base = kind === 'count' ? this.count! : kind === 'demo' ? this.demo : this.play;
+        return { ...base, next: after };
+      }
+      if (!this.cfg.loop) return null;
+      k -= c.length; cyc++;
+      if (cyc > 1) { const L = this.cycle(cyc).length; const skip = Math.floor(k / L); k -= skip * L; cyc += skip; }
+    }
+  }
+  countSegment(bars: number, measure: number): Segment {
+    const m = this.score.measures[measure]!, b = beatInfo(m.time), q = tempoAt(this.score, measure);
+    const len = (num(b.len) * 60) / q;
+    const extra = m.pickup ? Math.max(0, Math.round(num(sub(m.nominal, m.length)) / num(b.len) - 1e-6)) : 0;
+    const total = bars * b.count + extra;
+    const events: Ev[] = [], beats: Beat[] = [];
+    for (let i = 0; i < total; i++) {
+      const n = (i % b.count) + 1, t = i * len;
+      const subs = Array.from({ length: b.subs - 1 }, (_, j) => t + (len * (j + 1)) / b.subs);
+      beats.push({ t, d: len, n, of: b.count, subs, m: -1 });
+      events.push({ id: `c${i}`, t, d: len, layer: 'click', p: { kind: 'click', accent: n === 1 ? 2 : 1 } });
+      if (n <= 12) events.push({ id: `v${i}`, t, d: len, layer: 'count', p: { kind: 'count', n } });
+      if (this.cfg.subdivide) subs.forEach((s, j) => events.push({ id: `c${i}.${j}`, t: s, d: len / b.subs, layer: 'click', p: { kind: 'click', accent: 0 } }));
+    }
+    events.sort((x, y) => x.t - y.t);
+    return { kind: 'count', dur: total * len, events, beats, next: null };
+  }
+  private music(kind: 'demo' | 'play'): Segment {
+    const c = this.cfg, p = this.perf, ev: Ev[] = [];
+    const student = kind === 'play' && c.mode === 'echo';
+    p.beats.forEach((b, i) => {
+      ev.push({ id: `b${i}`, t: b.t, d: b.d, layer: 'click', p: { kind: 'click', accent: b.n === 1 ? 2 : 1 } });
+      if (c.subdivide) b.subs.forEach((s, j) => ev.push({ id: `b${i}.${j}`, t: s, d: b.d / 3, layer: 'click', p: { kind: 'click', accent: 0 } }));
+      const resting = this.rests.some((r) => b.t >= r.t - 1e-6 && b.t < r.end - 1e-6);
+      if (b.n <= 12 && (c.countMode === 'always' || (c.countMode === 'rests' && resting))) ev.push({ id: `n${i}`, t: b.t, d: b.d, layer: 'count', p: { kind: 'count', n: b.n } });
+    });
+    for (const n of p.notes) {
+      const mine = inPractice(c, n);
+      if (mine && student && !c.modelInPlay) continue;
+      ev.push({ id: `${mine ? 'm' : 'a'}${n.uid}`, t: n.t, d: n.d, layer: mine ? 'model' : 'accomp', p: n.midi !== null ? { kind: 'tone', midi: n.midi, timbre: mine ? c.timbre : 'pluck', legato: n.legato } : { kind: 'perc', sound: n.perc!.sound } });
+    }
+    if (!student || c.singInPlay) for (const n of this.sing) {
+      const nm = nameOf(n, c);
+      if (nm) ev.push({ id: `s${n.uid}`, t: n.t, d: n.d, layer: 'sing', p: { kind: 'sing', syl: SYLLABLE[nm.step], midi: n.midi! } });
+    }
+    ev.sort((a, b) => a.t - b.t);
+    return { kind, dur: p.dur, events: ev, beats: p.beats, next: null };
+  }
+}
