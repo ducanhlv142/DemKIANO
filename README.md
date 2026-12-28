@@ -1,3 +1,5 @@
+![KUVKO](docs/brand/kuvko-logo-horizontal-auto.svg)
+
 # DemKIANO
 
 Trợ lý bắt nhịp và xướng âm: mở bản nhạc MusicXML, chọn đoạn, nghe đếm lấy đà, nghe giọng hát tên nốt đúng cao độ, rồi tự chơi với tiếng phách và bè đệm. Chạy hoàn toàn trên máy, không tài khoản, không gửi bản nhạc đi đâu.
@@ -98,4 +100,4 @@ Muốn so và chọn giọng: Bài nhạc → *Chọn và nghe thử giọng xư
 
 ## Giấy phép thành phần
 
-Mã nguồn dùng React, Vite, fflate (MIT), Workbox (MIT), OpenSheetMusicDisplay (BSD-3-Clause), PDF.js (Apache-2.0). Phông chữ Yeseva One và Be Vietnam Pro (SIL OFL 1.1, giấy phép kèm trong `src/ui/stage/fonts`). Audiveris (AGPL-3.0) do người dùng tự cài, chạy thành tiến trình riêng và không nằm trong gói này; nếu sau này muốn phát hành kèm Audiveris thì phải tuân thủ AGPL cho phần đó. Các bài mẫu tự viết, CC0. Nguồn giọng: `src/voice/NGUON-GIONG.md`.
+Mã nguồn dùng React, Vite, fflate (MIT), Workbox (MIT), OpenSheetMusicDisplay (BSD-3-Clause), PDF.js (Apache-2.0). Phông chữ Yeseva One và Be Vietnam Pro (SIL OFL 1.1, giấy phép kèm trong `src/ui/stage/fonts`). Logo KUVKO lấy từ kho kuvko-brand v1.1.0. Audiveris (AGPL-3.0) do người dùng tự cài, chạy thành tiến trình riêng và không nằm trong gói này; nếu sau này muốn phát hành kèm Audiveris thì phải tuân thủ AGPL cho phần đó. Các bài mẫu tự viết, CC0. Nguồn giọng: `src/voice/NGUON-GIONG.md`.
