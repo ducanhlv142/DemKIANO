@@ -3,7 +3,7 @@ import { loadBank, type VoiceId } from './bank';
 import { buildBuses, type Levels } from './mixer';
 import { schedule } from './synth';
 
-export interface OfflineOptions { scale?: number; levels: Levels; voice: VoiceId; sampleRate?: number; tail?: number }
+export interface OfflineOptions { scale?: number; levels: Levels; voice: VoiceId; /** Số bán âm dời dòng hát */ shift?: number; sampleRate?: number; tail?: number }
 /** Dựng âm thanh ngoại tuyến bằng đúng các hàm phát của chế độ thời gian thực. */
 export async function renderOffline(segments: Segment[], o: OfflineOptions): Promise<AudioBuffer> {
   const scale = o.scale ?? 1, sr = o.sampleRate ?? 44100;
@@ -13,7 +13,7 @@ export async function renderOffline(segments: Segment[], o: OfflineOptions): Pro
   const { bus } = buildBuses(ctx, o.levels);
   let origin = 0;
   for (const s of segments) {
-    for (const e of s.events) schedule({ ctx, bus, bank, voice: o.voice }, e.layer, e.p, origin + e.t / scale, origin + (e.t + e.d) / scale);
+    for (const e of s.events) schedule({ ctx, bus, bank, voice: o.voice, shift: o.shift ?? 0 }, e.layer, e.p, origin + e.t / scale, origin + (e.t + e.d) / scale);
     origin += s.dur / scale;
   }
   return ctx.startRendering();

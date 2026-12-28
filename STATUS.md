@@ -3,7 +3,7 @@
 Phiên bản 1.0.0 theo đặc tả V3. Bảng trạng thái từng tính năng nằm trong README.
 
 ## Kết quả kiểm thử gần nhất
-Môi trường: Linux, Node 22, Chrome 159 không màn hình. `npm run check` đạt: typecheck, lint, 76/76 unit, 53/53 Playwright (22 đo âm thanh, 24 luồng trình duyệt và đọc ảnh, 7 luồng ngoại tuyến và cập nhật). WebKit không tải được trong môi trường này nên chưa thử.
+Môi trường: Linux, Node 22, Chrome 159 không màn hình. `npm run check` đạt: typecheck, lint, 86/86 unit, 52/52 Playwright (20 đo âm thanh, 25 luồng trình duyệt và đọc ảnh, 7 luồng ngoại tuyến và cập nhật). WebKit không tải được trong môi trường này nên chưa thử.
 
 Ngoại tuyến (hồ sơ Chrome thật trên đĩa, tắt máy chủ và bật chế độ offline trước khi mở lại):
 
@@ -20,32 +20,8 @@ Ngoại tuyến (hồ sơ Chrome thật trên đĩa, tắt máy chủ và bật 
 Đo trên âm thanh đã render (mục tiêu dưới 15 cent và 20 ms):
 
 - Clarinet Đô4 viết: 233.08 Hz
-- Dải nửa cung giọng nam (MIDI 41–69): 32 nốt, lệch cao độ lớn nhất 0.2 cent (đo 32 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
-- Dải nửa cung giọng nam2 (MIDI 41–69): 32 nốt, lệch cao độ lớn nhất 0.1 cent (đo 32 nốt đủ dài), lệch mốc vào lớn nhất 5 ms
-- Dải nửa cung giọng nam3 (MIDI 41–69): 32 nốt, lệch cao độ lớn nhất 0.2 cent (đo 32 nốt đủ dài), lệch mốc vào lớn nhất 3 ms
-- Dải nửa cung giọng nu (MIDI 53–85): 36 nốt, lệch cao độ lớn nhất 0.1 cent (đo 36 nốt đủ dài), lệch mốc vào lớn nhất 6 ms
-- Dải nửa cung giọng nu2 (MIDI 53–85): 36 nốt, lệch cao độ lớn nhất 0.2 cent (đo 36 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Dải nửa cung giọng nu3 (MIDI 53–85): 36 nốt, lệch cao độ lớn nhất 0.2 cent (đo 36 nốt đủ dài), lệch mốc vào lớn nhất 3 ms
-- Dải nửa cung giọng tram (MIDI 34–62): 32 nốt, lệch cao độ lớn nhất 0.3 cent (đo 32 nốt đủ dài), lệch mốc vào lớn nhất 14 ms
-- Dải nửa cung giọng tre (MIDI 55–87): 36 nốt, lệch cao độ lớn nhất 0.2 cent (đo 36 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
 - Phách: 16 phách, lệch lớn nhất 3 ms
 - Xướng âm clarinet-si-giang: 16 nốt, lệch cao độ lớn nhất 0.1 cent (đo 16 nốt đủ dài), lệch mốc vào lớn nhất 3 ms
-- Xướng âm giọng nam ở 120: 7 nốt, lệch cao độ lớn nhất 1.7 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
-- Xướng âm giọng nam ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
-- Xướng âm giọng nam2 ở 120: 7 nốt, lệch cao độ lớn nhất 1.8 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 1 ms
-- Xướng âm giọng nam2 ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 1 ms
-- Xướng âm giọng nam3 ở 120: 7 nốt, lệch cao độ lớn nhất 0.9 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 1 ms
-- Xướng âm giọng nam3 ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 1 ms
-- Xướng âm giọng nu ở 120: 7 nốt, lệch cao độ lớn nhất 0.6 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng nu ở 60: 7 nốt, lệch cao độ lớn nhất 0.3 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng nu2 ở 120: 7 nốt, lệch cao độ lớn nhất 0.3 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng nu2 ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng nu3 ở 120: 7 nốt, lệch cao độ lớn nhất 0.6 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng nu3 ở 60: 7 nốt, lệch cao độ lớn nhất 0.1 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng tram ở 120: 7 nốt, lệch cao độ lớn nhất 0.4 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng tram ở 60: 7 nốt, lệch cao độ lớn nhất 0.0 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng tre ở 120: 7 nốt, lệch cao độ lớn nhất 0.9 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
-- Xướng âm giọng tre ở 60: 7 nốt, lệch cao độ lớn nhất 0.2 cent (đo 7 nốt đủ dài), lệch mốc vào lớn nhất 2 ms
 - Xướng âm nhip-6-8: 21 nốt, lệch cao độ lớn nhất 7.7 cent (đo 21 nốt đủ dài), lệch mốc vào lớn nhất 4 ms
 - Xướng âm sao-vao-lai: 27 nốt, lệch cao độ lớn nhất 0.3 cent (đo 27 nốt đủ dài), lệch mốc vào lớn nhất 7 ms
 - Xướng âm violin-ngan-dai: 12 nốt, lệch cao độ lớn nhất 0.8 cent (đo 12 nốt đủ dài), lệch mốc vào lớn nhất 6 ms
@@ -72,13 +48,13 @@ Bài mẫu in ra 300 DPI rồi đọc lại, so từng nốt với bản gốc:
 
 ## Chưa xác minh
 - Ảnh chụp bằng điện thoại thật; chế độ Wi-Fi trên điện thoại thật.
-- Người thật chưa nghe duyệt giọng; cần chú ý Rê và Đô ở nốt cao của giọng nữ.
+- Người dùng nghe bản trước thấy dính chữ. Giọng đã dựng lại, số đo ở `src/voice/NGUON-GIONG.md`; nốt móc kép vẫn khó nghe rõ, chờ nghe lại; cần chú ý Rê và Đô ở nốt cao của giọng nữ.
 - iPhone, Android, Safari, Firefox, pedal, tai nghe Bluetooth, khóa màn hình thật.
 
 ## Việc tiếp theo
 1. Sửa theo góp ý khi nghe và tập thật.
 2. Phát hành lên Cloudflare theo `docs/PHAT-HANH.md` rồi kiểm tra địa chỉ thật.
-3. Ô kết volta, D.C./D.S.; công cụ thu giọng trong app.
+3. D.C./D.S.; công cụ thu giọng trong app.
 
 ## Ghi chú kỹ thuật
 - `npm audit` báo 4 mục mức trung bình (glob, minimatch trong workbox-build): chỉ dùng lúc dựng app, không có trong bản phát hành.
@@ -92,3 +68,4 @@ Bài mẫu in ra 300 DPI rồi đọc lại, so từng nốt với bản gốc:
 - Âm cuối của "Sol" được cắt cùng pha với điểm lặp; bỏ bước này thì cao độ lệch hàng chục cent lúc ghép.
 - Audiveris 5.11 không xuất MusicXML nếu có trang không có nhạc ("transcription did not complete"), và khi xuất lại nhiều phần thì đặt trùng tên `mvtnull.mxl`. `omr/server.mjs` xuất lại từng cụm trang vào thư mục riêng; `src/importer/merge.ts` nối các phần. Tắt cắt bài theo lề bằng `-constant …indentations=false`.
 - Duyệt từng ô trước khi tập không còn bắt buộc, theo yêu cầu người dùng 28/12/2026.
+- Mọi giọng: lệch cao độ dưới 5 cent, lệch mốc vào dưới 10 ms trên cả dải đã đo.

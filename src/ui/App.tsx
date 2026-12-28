@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { APP_NAME, SPEED } from '../config';
-import { pickVoice, voiceOf, VOICES, type VoiceId } from '../audio/bank';
+import { octaveFor, pickVoice, voiceOf, VOICES, type VoiceId } from '../audio/bank';
 import type { Levels } from '../audio/mixer';
 import type { ReviewInput } from './scan/Review';
 import { scanNotice } from './scan/notice';
@@ -26,10 +26,11 @@ import { VoiceLab } from './VoiceLab';
 const CAN_SCAN = import.meta.env.MODE !== 'single';
 const Review = import.meta.env.MODE !== 'single' ? lazy(() => import('./scan/Review').then((m) => ({ default: m.Review }))) : null;
 const ScanFlow = import.meta.env.MODE !== 'single' ? lazy(() => import('./scan/ScanFlow').then((m) => ({ default: m.ScanFlow }))) : null;
+const few = (a: string[]) => `ô ${a.slice(0, 6).join(', ')}${a.length > 6 ? ` và ${a.length - 6} ô khác` : ''}`;
 const isScan = (f: File) => /^image\/|pdf$/.test(f.type) || /\.(pdf|png|jpe?g|webp|hei[cf])$/i.test(f.name);
 
 const LEVELS: Levels = { click: { vol: 0.75, mute: false }, count: { vol: 0.85, mute: false }, sing: { vol: 0.8, mute: false }, model: { vol: 0.55, mute: false }, accomp: { vol: 0.5, mute: false } };
-const GLOBAL: GlobalPrefs = { offsetMs: 0, keys: { toggle: 'Space', toA: 'KeyA', slower: 'Minus', faster: 'Equal' }, voicePick: 'auto', awake: true, last: null, scrollLock: false };
+const GLOBAL: GlobalPrefs = { offsetMs: 0, keys: { toggle: 'Space', toA: 'KeyA', slower: 'Minus', faster: 'Equal' }, voicePick: 'auto', singOctave: 'vua', awake: true, last: null, scrollLock: false };
 
 function defaults(score: Score, part: number, from: number, to: number): SongPrefs {
   const p = score.parts[part]!, id = guessProfile(p, score), pr = profileOf(id);
@@ -76,9 +77,10 @@ export function App() {
   const session = useMemo(() => new Session(score, cfg), [score, cfg]);
   const midis = useMemo(() => session.sing.map((n) => n.midi!), [session]);
   const voice = VOICES.some((v) => v.id === global.voicePick) ? (global.voicePick as VoiceId) : pickVoice(midis);
-  const outside = midis.filter((m) => m < voiceOf(voice).low || m > voiceOf(voice).high).length;
+  const shift = global.singOctave === 'goc' ? 0 : octaveFor(voice, midis);
+  const outside = midis.filter((m) => m + shift < voiceOf(voice).low || m + shift > voiceOf(voice).high).length;
   const onHalt = useCallback((s: Session, measure: number | null) => { if (measure === null) store.drop(`vt:${s.score.key}`); else store.set(`vt:${s.score.key}`, measure); }, []);
-  const player = usePlayer({ session, scale, levels, voice, offsetMs: global.offsetMs, awake: global.awake, onHalt, overlay: () => overlay.current, hud: () => hud.current });
+  const player = usePlayer({ session, scale, levels, voice, shift, offsetMs: global.offsetMs, awake: global.awake, onHalt, overlay: () => overlay.current, hud: () => hud.current });
   const { painter, leave, toggle, toA, seek, state, unlock, restore } = player;
 
   const patch = useCallback((f: (p: SongPrefs) => SongPrefs) => setSong((s) => ({ ...s, prefs: f(s.prefs) })), []);
@@ -172,7 +174,7 @@ export function App() {
   const severe = score.warnings.filter((w) => w.severe);
   const notes = [
     ...severe.map((w) => (w.measure === null ? w.text : `Ô ${no(w.measure)}: ${w.text}`)), ...session.perf.notices,
-    ...(outside && !levels.sing.mute ? [`${outside} nốt nằm ngoài tầm giọng ${voiceOf(voice).name} đã đo; các nốt đó phát bằng âm dẫn đúng cao độ, không đổi quãng tám.`] : []),
+    ...(outside && !levels.sing.mute ? [`${outside} nốt nằm ngoài tầm giọng ${voiceOf(voice).name} đã đo; các nốt đó phát bằng tiếng đàn dẫn, không có lời.`] : []),
     ...(player.voiceError ? [player.voiceError] : []),
     ...(score.tempoMissing ? [`Bản nhạc không ghi tốc độ ở đầu bài; đang dùng ${Math.round(score.tempos[0]!.qpm)} nốt đen/phút, bạn sửa được ở ô tốc độ.`] : []),
   ];
@@ -200,7 +202,7 @@ export function App() {
         {!home && !playing && !error && !picking && <div className="stack">
           <UpdateBar onSave={leave} />
           {state === 'interrupted' ? <div className="toast" role="status"><span>Đang dừng giữa bài.</span><button type="button" onClick={toggle}>Tiếp tục có đếm vào</button></div>
-            : scanned && !hideScan ? <div className="toast" role="status" data-testid="scan-note"><span>Đã đọc xong {score.measures.length} ô, bấm Phát để tập luôn.{scanned.missing.map((x) => ` ${x}.`)}{scanned.doubts.length > 0 && ` ${scanned.doubts.length} ô có thể sai: ${scanned.doubts.slice(0, 6).map(no).join(', ')}${scanned.doubts.length > 6 ? '…' : ''}.`}</span><span className="pair"><button type="button" onClick={() => { leave(); setPanel('review'); }}>Xem và sửa</button><button type="button" onClick={() => setHideScan(true)}>Đóng</button></span></div>
+            : scanned && !hideScan ? <div className="toast" role="status" data-testid="scan-note"><span>Đã đọc xong {score.measures.length} ô, bấm Phát để tập luôn.{scanned.missing.map((x) => ` ${x}.`)}{scanned.time && ` Không thấy số chỉ nhịp, app đoán là ${scanned.time}.`}{scanned.guessed.length > 0 && ` App tự sửa trường độ ở ${few(scanned.guessed.map(no))}.`}{scanned.doubts.length > 0 && ` Có thể còn sai ở ${few(scanned.doubts.map(no))}.`}</span><span className="pair"><button type="button" onClick={() => { leave(); setPanel('review'); }}>Xem và sửa</button><button type="button" onClick={() => setHideScan(true)}>Đóng</button></span></div>
             : src.kind === 'tam' && !hideSave ? <div className="toast" role="status"><span>Bài này chưa lưu, đóng trang là phải mở lại từ tệp.</span><span className="pair"><button type="button" onClick={() => void save(song)}>Lưu trên máy này</button><button type="button" onClick={() => setHideSave(true)}>Để sau</button></span></div>
             : note ? <div className="toast" role="status">{note}</div>
             : notes.length > 0 && <details className="notes" data-testid="notes"><summary>{notes.length} điều cần biết trước khi phát</summary><ul>{notes.map((n) => <li key={n}>{n}</li>)}</ul></details>}
@@ -244,12 +246,12 @@ export function App() {
         <button type="button" className="wide ghost" onClick={() => setPanel('help')}>Trợ giúp và thêm vào màn hình chính</button>
         <button type="button" className="wide ghost" onClick={goHome}>Về màn hình đầu</button>
       </aside>}
-      {panel === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} onLab={() => { leave(); setPanel('lab'); }} onClose={() => setPanel('none')}
+      {panel === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} sings={{ voice, shift, outside, total: midis.length, error: player.voiceError }} playing={playing} onLab={() => { leave(); setPanel('lab'); }} onClose={() => setPanel('none')}
         onProfile={(id) => { const p = profileOf(id); patch((x) => ({ ...x, profile: id, levels: { ...x.levels, sing: { ...x.levels.sing, mute: !p.sing } }, cfg: { ...x.cfg, timbre: p.timbre, countMode: p.countMode } })); }}
         onPart={(i) => patch((x) => { const d = defaults(score, i, x.cfg.from, x.cfg.to); return { ...x, profile: d.profile, levels: { ...x.levels, sing: { ...x.levels.sing, mute: d.levels.sing.mute } }, cfg: { ...x.cfg, part: i, staff: 0, voice: '', singStaff: d.cfg.singStaff, timbre: d.cfg.timbre, countMode: d.cfg.countMode } }; })}
         onClear={() => { leave(); store.clear(); setSaved([]); setGlobal(GLOBAL); setSong({ score, src: src.kind === 'luu' ? { kind: 'tam', from: 'tep' } : src, prefs: defaults(score, 0, 0, score.measures.length - 1) }); library.clear().catch(() => setError({ text: 'Trình duyệt chưa cho xóa các bài đã lưu.', hint: 'Hãy đóng các tab khác của app rồi thử lại.' })); }} />}
       {panel === 'scan' && ScanFlow && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><ScanFlow files={scanFiles} onClose={() => setPanel('none')} onUse={openScan} /></Suspense>}
-      {panel === 'review' && scan && Review && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><div className="scan"><Review input={scan.input} voicePick={global.voicePick} onBack={() => setPanel('none')} onUse={(xml, map) => openScan({ ...scan.input, xml, map }, true)} /></div></Suspense>}
+      {panel === 'review' && scan && Review && <Suspense fallback={<div className="scan"><p className="center">Đang mở…</p></div>}><div className="scan"><Review input={scan.input} voicePick={global.voicePick} onBack={() => setPanel('none')} onUse={(xml, map, guess) => openScan({ ...scan.input, xml, map, guess }, true)} /></div></Suspense>}
       {panel === 'help' && <Help onClose={() => setPanel('none')} />}
       {home && <Home last={global.last} onTry={tryNow} onResume={() => { unlock(); void resume(); }} onOpen={() => { goPractice(); setPanel('songs'); }} onHelp={() => setPanel('help')} />}
       {panel === 'lab' && <VoiceLab pick={global.voicePick} auto={pickVoice(midis)} onPick={(voicePick) => setGlobal((g) => ({ ...g, voicePick }))} onClose={() => setPanel('none')} />}

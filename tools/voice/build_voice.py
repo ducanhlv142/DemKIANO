@@ -15,7 +15,8 @@ STEP = 4
 FP = 5.0  # ms mỗi khung
 SYL = ['do', 're', 'mi', 'fa', 'sol', 'la', 'si']
 UNVOICED = {'fa', 'sol', 'si'}
-CONS_MAX = {'do': 6, 're': 10, 'mi': 11, 'fa': 13, 'sol': 14, 'la': 11, 'si': 14}  # khung 5 ms
+CONS_MAX = {'do': 10, 're': 14, 'mi': 14, 'fa': 18, 'sol': 22, 'la': 14, 'si': 22}  # khung 5 ms
+LEAD = 24  # 120 ms đầu nguyên âm giữ chuyển động miệng tự nhiên, nhờ vậy nghe ra chữ
 
 
 def analyse(path, name):
@@ -71,9 +72,9 @@ def build(d, name, midi):
     f = 440 * 2 ** ((midi - 69) / 12)
     first = min(d['a'], d['v'] - 12) if name in UNVOICED else d['a']  # /f/ rất nhỏ, đừng để bị cắt mất
     cons = list(range(max(first, d['v'] - CONS_MAX[name]), d['v']))
-    lead = list(range(d['v'], d['v'] + 14))  # 70 ms chuyển từ phụ âm vào nguyên âm
-    st = list(range(d['v'] + 14, min(d['v'] + 34, d.get('nas', 10 ** 6) - 14, d['b'] - 6)))
-    st = st if len(st) >= 4 else list(range(d['v'] + 10, d['v'] + 14))
+    lead = list(range(d['v'], d['v'] + LEAD))  # đoạn chuyển từ phụ âm vào nguyên âm
+    st = list(range(d['v'] + LEAD, min(d['v'] + LEAD + 20, d.get('nas', 10 ** 6) - 14, d['b'] - 6)))
+    st = st if len(st) >= 4 else list(range(d['v'] + LEAD - 4, d['v'] + LEAD))
     pp = st + st[::-1][1:-1]  # vùng ổn định đi tới rồi lui để khép vòng
     loopfr = (pp * 6)[:len(pp) * max(1, round(90 / len(pp)))]
     body = cons + lead + loopfr + loopfr[:20]
@@ -133,35 +134,35 @@ def build(d, name, midi):
     y = y / ref * .16
     h = s2(1)
     y[:h] *= np.linspace(0, 1, h)
-    # phụ âm không được lấn át nguyên âm
+    # giữ tương quan to nhỏ tự nhiên giữa phụ âm và nguyên âm; chỉ chặn đỉnh vọt và nâng phụ âm quá nhỏ
     c = s2(len(cons))
     cr = np.sqrt(np.mean(y[:c] ** 2)) if c else 0
-    lim = np.clip(cr, {'fa': .055, 'sol': .035, 'si': .035}.get(name, 0), .09)
+    lim = np.clip(cr, .05 if name in UNVOICED else .04, .12)
     if cr > 0 and lim != cr:
         g = lim / cr
         k = np.concatenate([np.full(c, g), np.linspace(g, 1, h * 2)])
         y[:len(k)] *= k
-    # nắn đường bao đoạn đầu: không vọt đỉnh, và phụ âm hữu thanh (đ r m l) nghe được ngay từ đầu nốt
     w10 = s2(5)
     pw2 = np.convolve(np.pad(y ** 2, (w10 // 2, w10 - w10 // 2 - 1), mode='edge'), np.ones(w10) / w10, 'valid')
-    env2 = np.sqrt(pw2) + 1e-6
-    gain = np.minimum(1, .19 / env2)
-    if name not in UNVOICED:
-        gain = np.maximum(gain, np.minimum(6, .055 / env2))
-    if name == 'fa':
-        gain[:c] = np.maximum(gain[:c], np.minimum(6, .04 / env2[:c]))  # /f/ quá nhỏ thì nốt nghe như vào trễ
+    gain = np.minimum(1, .24 / (np.sqrt(pw2) + 1e-6))
+    gain[:c] = np.maximum(gain[:c], np.minimum(6, .035 / (np.sqrt(pw2[:c]) + 1e-6)))  # phụ âm không được hụt tiếng giữa chừng
     gain = np.convolve(np.pad(gain, (w10 // 2, w10 - w10 // 2 - 1), mode='edge'), np.ones(w10) / w10, 'valid')
     fade = np.clip((ls - np.arange(len(y))) / s2(20), 0, 1)
     y = y * (gain * fade + 1 - fade)
     y[:h] *= np.linspace(0, 1, h)
+    # bỏ phần đầu phụ âm còn quá nhỏ, nếu không nốt nghe như vào trễ
+    e = np.sqrt(np.convolve(y[:c + h] ** 2, np.ones(h) / h, 'same')) if c else np.ones(1)
+    t = int(np.argmax(e > .025)) if (e > .025).any() else 0
+    ref2 = y[ls + X:ls + X + s2(20)].copy()
+    y = y[t:]
+    y[:h // 2] *= np.linspace(0, 1, h // 2)
     out = [y]
-    info = dict(midi=midi, vowel=c / SR, loopStart=(ls + X) / SR, loopEnd=end / SR)
+    info = dict(midi=midi, vowel=(c - t) / SR, loopStart=(ls + X - t) / SR, loopEnd=(end - t) / SR)
     if coda:
         z = synth(coda, 0) if name not in UNVOICED else pw.synthesize(np.full(len(coda), f), lift(d['sp'][coda]), (np.minimum(d['ap'][coda], .6) * clean).copy(order='C'), SR, FP)
         z = z / np.sqrt(np.mean(z[:s2(10)] ** 2)) * .15
         # cắt đầu âm cuối để cùng pha với điểm loopStart, tránh triệt tiêu khi ghép chéo
         n = s2(20)
-        ref2 = y[ls + X:ls + X + n]
         lag = max(range(int(period) + 1), key=lambda q: np.dot(z[q:q + n], ref2) / np.linalg.norm(z[q:q + n]))
         z = z[lag:]
         k = s2(8)
@@ -198,4 +199,5 @@ def main():
     print(vid, pos * 2 / 1e6, 'MB', file=sys.stderr)
 
 
-main()
+if __name__ == "__main__":
+    main()

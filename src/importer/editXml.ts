@@ -13,6 +13,9 @@ export const LENGTHS: { q: number; type: string; name: string }[] = [
 ];
 export interface NoteInfo { el: number; label: string; length: string; rest: boolean; chord: boolean; staff: number; voice: string; type: string; dots: number; triplet: boolean; pitched: boolean; whole: boolean }
 
+export interface LineItem { el: number; at: number; d: number; q: number; dots: number; triplet: boolean; rest: boolean; x: number | null; beam: string }
+export interface Line { staff: number; voice: string; items: LineItem[] }
+
 /** Sửa bản nhận dạng ngay trên MusicXML. Mọi thao tác trả về XML mới; không đổi bản cũ. */
 export class XmlEditor {
   private readonly doc: Document;
@@ -56,6 +59,32 @@ export class XmlEditor {
         label: rest ? 'Lặng' : p ? `${VN_NAME[txt(p, 'step') as Step]}${accidental(Number(txt(p, 'alter') || 0))}${txt(p, 'octave')}` : 'Gõ', length: `${len}${dots ? ' chấm' : ''}${triplet ? ' chùm 3' : ''}` };
     });
   }
+  /** Số nốt đen của một ô theo số chỉ nhịp đang có. */
+  nominal(part: number, m: number) { return this.measureUnits(part, m) / this.divisions(part, m); }
+  get size() { return { parts: this.parts().length, measures: kids(this.parts()[0]!, 'measure').length }; }
+  hasTime(m: number) { return kids(this.parts()[0]!, 'measure').slice(0, m + 1).some((x) => kids(x, 'attributes').some((a) => kids(a, 'time').some((t) => Number(txt(t, 'beats')) > 0))); }
+  implicit(m: number) { return this.measure(0, m).getAttribute('implicit') === 'yes'; }
+  /** Ô nằm sát dấu nhắc lại thì được phép thiếu phách. */
+  atRepeat(m: number) { const ms = kids(this.parts()[0]!, 'measure'), has = (x: Element | undefined, d: string) => !!x && kids(x, 'barline').some((b) => kid(b, 'repeat')?.getAttribute('direction') === d); return has(ms[m], 'backward') || has(ms[m + 1], 'forward') || has(ms[m], 'forward'); }
+  /** Từng dòng nốt (khuông và bè) của ô, tính theo nốt đen. */
+  lines(part: number, m: number): Line[] {
+    const div = this.divisions(part, m), out = new Map<string, Line>(); let pos = 0;
+    let el = -1;
+    for (const e of kids(this.measure(part, m))) {
+      const d = Number(txt(e, 'duration') || 0) / div;
+      if (e.localName === 'backup') { pos -= d; continue; } if (e.localName === 'forward') { pos += d; continue; }
+      if (e.localName !== 'note') continue;
+      el++; if (kid(e, 'chord') || kid(e, 'grace')) continue;
+      const staff = Number(txt(e, 'staff')) || 1, voice = txt(e, 'voice') || '1', k = `${staff}|${voice}`, q = LENGTHS.find((l) => l.type === txt(e, 'type'))?.q ?? 0;
+      let line = out.get(k); if (!line) out.set(k, (line = { staff, voice, items: [] }));
+      line.items.push({ el, at: pos, d, q, dots: kids(e, 'dot').length, triplet: !!kid(e, 'time-modification'), rest: !!kid(e, 'rest'), x: e.hasAttribute('default-x') ? Number(e.getAttribute('default-x')) : null, beam: txt(e, 'beam') });
+      pos += d;
+    }
+    return [...out.values()];
+  }
+  /** Chép nguyên một ô ở mọi bè, để hoàn tác riêng ô đó. */
+  copyMeasure(m: number): string[] { const s = new XMLSerializer(); return this.parts().map((_, pi) => s.serializeToString(this.measure(pi, m))); }
+  restoreMeasure(m: number, old: string[]) { old.forEach((x, pi) => { const cur = this.measure(pi, m), n = this.doc.importNode(parseXml(x, 'ô nhạc').documentElement, true); n.setAttribute('number', cur.getAttribute('number') ?? String(m + 1)); cur.replaceWith(n); }); }
   /** Khuông nào ghi chưa đủ phách trong ô (khuông khác đã đủ thì trình đọc không báo). */
   gaps(m: number): string[] {
     const out: string[] = [];
@@ -69,7 +98,9 @@ export class XmlEditor {
         max = Math.max(max, pos);
       }
       if (ends.size < 2) return;
-      for (const [s, e] of [...ends].sort((a, b) => a[0] - b[0])) if (e < max) out.push(`Khuông ${s} thiếu ${((max - e) / this.divisions(pi, m)).toLocaleString('vi', { maximumFractionDigits: 2 })} nốt đen so với khuông kia.`);
+      // Khuông dài hơn số chỉ nhịp là khuông thừa, không phải khuông kia thiếu
+      const full = this.hasTime(m) ? this.measureUnits(pi, m) : max, say = (x: number) => (x / this.divisions(pi, m)).toLocaleString('vi', { maximumFractionDigits: 2 }), same = new Set(ends.values()).size === 1;
+      for (const [s, e] of [...ends].sort((a, b) => a[0] - b[0])) if (e > full && !same) out.push(`Khuông ${s} thừa ${say(e - full)} nốt đen so với số chỉ nhịp.`); else if (e < Math.min(max, full)) out.push(`Khuông ${s} thiếu ${say(Math.min(max, full) - e)} nốt đen so với khuông kia.`);
     });
     return out;
   }

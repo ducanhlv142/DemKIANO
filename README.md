@@ -66,7 +66,7 @@ Muốn so và chọn giọng: Bài nhạc → *Chọn và nghe thử giọng xư
 | Tập thử ngay, chọn đoạn, lặp, đếm 0/1/2 ô, đổi tốc độ giữa nốt ngân, phát từ ô bất kỳ | Đã kiểm chứng |
 | Dẫn nhịp cố định; nghe mẫu rồi tự chơi; 50 vòng không trôi | Đã kiểm chứng |
 | Cao độ và mốc vào của 8 giọng xướng âm | Đã kiểm chứng bằng phép đo |
-| Nghe rõ tên nốt, giọng nghe dễ chịu | **Chưa xác minh**: chưa có người nghe duyệt |
+| Nghe rõ tên nốt, giọng nghe dễ chịu | **Chưa đạt**: người dùng nghe bản cũ thấy dính chữ; bản dựng lại chưa được nghe duyệt |
 | Piano hai khuông, guitar hợp âm, clarinet chuyển âm, trống | Đã kiểm chứng với bài mẫu |
 | Ukulele | Thử nghiệm: dùng chung luồng guitar, chưa có bài thử riêng |
 | Dấu nhắc lại đơn, chùm ba, chấm dôi, nối, luyến, lấy đà, đổi tempo | Đã kiểm chứng |
@@ -76,7 +76,10 @@ Muốn so và chọn giọng: Bài nhạc → *Chọn và nghe thử giọng xư
 | Thêm vào màn hình chính iPhone, Android; Safari; chế độ máy bay | Chưa xác minh |
 | Đọc ảnh và PDF bản in, vào tập ngay, xem và sửa từng ô khi muốn | Thử nghiệm: đã chạy với Audiveris thật; chưa thử ảnh chụp bằng điện thoại thật |
 | Pedal, tai nghe Bluetooth | Chưa xác minh |
-| Ô kết volta, D.C./D.S./Coda | Chưa làm; app cảnh báo số ô trước khi phát |
+| Ô kết thay đổi (volta) | Có; kể cả khi máy đọc sót số lần hoặc vạch đóng |
+| D.C./D.S./Coda | Chưa làm; app cảnh báo số ô trước khi phát |
+| Tự sửa trường độ ô đọc sai theo nhịp | Thử nghiệm; đánh dấu ✎ và hoàn tác được từng ô. Không tự sửa cao độ |
+| Đàn tranh, đàn tỳ bà | Âm tổng hợp (Karplus–Strong), chưa có rung, nhấn, vê |
 | Nốt láy, tremolo, fermata | Chưa làm; có ghi chú trong Tùy chỉnh |
 | Thu giọng trong app, MIDI, micro, chấm điểm, bản viết tay, TAB | Chưa làm |
 

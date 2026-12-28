@@ -41,6 +41,6 @@ describe('nhập tệp', () => {
   ])('báo lỗi rõ khi %s', (_n, xml, re) => expect(() => parseScore(xml)).toThrow(re));
   it('cảnh báo cấu trúc chưa hỗ trợ kèm số ô', () => {
     const s = parseScore(wrap([note('C', 4, 8), `<barline location="left"><ending number="1" type="start"/></barline>${note('D', 4, 8)}<barline location="right"><repeat direction="backward"/></barline>`, `<direction><direction-type><segno/></direction-type></direction>${note('E', 4, 8)}`]));
-    expect(s.warnings.filter((w) => w.severe).map((w) => w.measure)).toEqual([1, 2]);
+    expect(s.warnings.filter((w) => w.severe).map((w) => w.measure)).toEqual([2]);
   });
 });

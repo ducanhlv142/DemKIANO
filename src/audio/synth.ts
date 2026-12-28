@@ -4,7 +4,7 @@ import type { VoiceBank, VoiceId } from './bank';
 
 /** Một tiếng đã hẹn giờ. Có thể dời điểm kết thúc khi đổi tốc độ giữa nốt ngân. */
 export interface Handle { start: number; end: number; setEnd(end: number, now: number): void; stop(now: number): void }
-export interface Mixer { ctx: BaseAudioContext; bus: Record<Layer, AudioNode>; bank: VoiceBank | null; voice: VoiceId }
+export interface Mixer { ctx: BaseAudioContext; bus: Record<Layer, AudioNode>; bank: VoiceBank | null; voice: VoiceId; /** Dời dòng hát theo quãng tám, tính bằng bán âm */ shift: number }
 
 const FADE = 0.012;
 
@@ -37,8 +37,9 @@ function heldHandle(g: GainNode, srcs: AudioScheduledSourceNode[], start: number
   return h;
 }
 
-const waves = new WeakMap<BaseAudioContext, Map<Timbre, PeriodicWave>>();
-function wave(ctx: BaseAudioContext, t: Timbre): PeriodicWave {
+const waves = new WeakMap<BaseAudioContext, Map<Drawn, PeriodicWave>>();
+type Drawn = 'pluck' | 'sustain' | 'reed';
+function wave(ctx: BaseAudioContext, t: Drawn): PeriodicWave {
   let m = waves.get(ctx);
   if (!m) waves.set(ctx, (m = new Map()));
   let w = m.get(t);
@@ -49,7 +50,36 @@ function wave(ctx: BaseAudioContext, t: Timbre): PeriodicWave {
   }
   return w;
 }
+/** Dây gảy tổng hợp (Karplus–Strong): một cú gảy nhiễu chạy vòng trong dây có độ dài bằng một chu kỳ. */
+const STRING = {
+  // Đàn tranh: dây thép, gảy móng sát ngựa, sáng và ngân dài
+  tranh: { bright: 0.85, damp: 0.12, ring: 3.2, pick: 0.12, level: 0.3, tail: 0.35 },
+  // Đàn tỳ bà: tiếng đanh, tắt nhanh hơn
+  tyba: { bright: 0.6, damp: 0.3, ring: 1.3, pick: 0.22, level: 0.34, tail: 0.12 },
+} as const;
+const strings = new WeakMap<BaseAudioContext, Map<string, { buf: AudioBuffer; f: number }>>();
+function string(ctx: BaseAudioContext, kind: keyof typeof STRING, midi: number) {
+  let m = strings.get(ctx); if (!m) strings.set(ctx, (m = new Map()));
+  const id = `${kind}${midi}`; let s = m.get(id); if (s) return s;
+  const c = STRING[kind], sr = ctx.sampleRate, f = freqOf(midi), N = Math.max(8, Math.round(sr / f - c.damp)), len = Math.ceil(sr * (c.ring + 0.3));
+  const buf = ctx.createBuffer(1, len, sr), y = buf.getChannelData(0), line = new Float32Array(N), raw = new Float32Array(N);
+  let seed = 9176 + midi, lp = 0, mean = 0;
+  for (let i = 0; i < N; i++) { seed = (seed * 16807) % 2147483647; lp += c.bright * ((seed / 2147483647) * 2 - 1 - lp); raw[i] = lp; mean += lp / N; }
+  const p = Math.max(1, Math.round(N * c.pick)); // vị trí gảy trên dây làm mất bớt vài họa âm
+  for (let i = 0; i < N; i++) line[i] = raw[i]! - mean - (raw[(i + N - p) % N]! - mean) * 0.9;
+  const g = 10 ** (-3 / (c.ring * f)); let top = 0;
+  for (let i = 0; i < len; i++) { const k = i % N, v = line[k]!; y[i] = v; line[k] = g * ((1 - c.damp) * v + c.damp * line[(k + 1) % N]!); top = Math.max(top, Math.abs(v)); }
+  for (let i = 0; i < len; i++) y[i] = y[i]! / top;
+  // Bộ lọc trong vòng lặp rút ngắn chu kỳ một phần nhỏ, bù lại khi phát để đúng cao độ
+  s = { buf, f: sr / (N - c.damp) }; m.set(id, s); return s;
+}
+function playString(m: Mixer, dest: AudioNode, midi: number, kind: keyof typeof STRING, start: number, end: number): Handle {
+  const { ctx } = m, { buf, f } = string(ctx, kind, midi), g = amp(ctx, dest), n = ctx.createBufferSource(), c = STRING[kind];
+  n.buffer = buf; n.playbackRate.value = freqOf(midi) / f; n.connect(g); n.start(Math.max(0, start));
+  return heldHandle(g, [n], start, end, c.level, 0.002, Math.min(c.tail, (end - start) * 0.3));
+}
 export function playTone(m: Mixer, dest: AudioNode, midi: number, timbre: Timbre, legato: boolean, start: number, end: number): Handle {
+  if (timbre === 'tranh' || timbre === 'tyba') return playString(m, dest, midi, timbre, start, end);
   const { ctx } = m, g = amp(ctx, dest), o = ctx.createOscillator();
   o.setPeriodicWave(wave(ctx, timbre)); o.frequency.value = freqOf(midi);
   const gap = legato ? 0 : Math.min(0.03, (end - start) * 0.12);
@@ -103,8 +133,13 @@ export function playCount(m: Mixer, dest: AudioNode, n: number, start: number, e
   return heldHandle(g, [s], start, Math.min(end, start + buf.duration), 0.95, 0.002, 0.02);
 }
 
+/** Phần trường độ tối đa dành cho phụ âm đầu. */
+const CONS = 0.45;
+/** Ngắt hơi rất ngắn trước nốt sau để hai tiếng không dính nhau. */
+const breath = (d: number) => Math.min(0.03, d * 0.1);
 /** Hát một nốt: phụ âm một lần, nguyên âm lặp tới hạn, âm cuối (Sol) canh khít cuối nốt. */
-export function playSung(m: Mixer, dest: AudioNode, syl: Payload & { kind: 'sing' }, start: number, end: number): Handle {
+export function playSung(m: Mixer, dest: AudioNode, sung: Payload & { kind: 'sing' }, start: number, end: number): Handle {
+  const syl = { ...sung, midi: sung.midi + m.shift };
   const v = m.bank?.voices.get(m.voice);
   // Ngoài vùng giọng đã kiểm chứng: dùng âm dẫn đúng tần số, không đổi quãng tám.
   if (!v || syl.midi < v.low || syl.midi > v.high) return playTone(m, dest, syl.midi, 'sustain', false, start, end);
@@ -113,8 +148,8 @@ export function playSung(m: Mixer, dest: AudioNode, syl: Payload & { kind: 'sing
   const n = ctx.createBufferSource();
   n.buffer = s.main; n.playbackRate.value = rate; n.loop = true; n.loopStart = s.loopStart; n.loopEnd = s.loopEnd;
   const g = amp(ctx, dest); n.connect(g);
-  // Nốt ngắn: phụ âm không chiếm quá 1/3 trường độ.
-  const skip = Math.max(0, s.vowel - ((end - start) / 3) * rate);
+  // Nốt rất ngắn mới phải cắt bớt phụ âm.
+  const skip = Math.max(0, s.vowel - (end - start) * CONS * rate);
   n.start(Math.max(0, start), skip);
   let coda: { src: AudioBufferSourceNode; g: GainNode; at: number } | null = null;
   const tail = amp(ctx, dest); // nhánh riêng cho âm cuối
@@ -136,7 +171,7 @@ export function playSung(m: Mixer, dest: AudioNode, syl: Payload & { kind: 'sing
   };
   const release = 0.028;
   // Với âm cuối, phần ngân tắt sớm hơn, âm cuối lấp tới hết nốt.
-  const rel = (e: number, now: number) => { place(e, now); return coda ? (coda as { at: number }).at + 0.02 : e; };
+  const rel = (full: number, now: number) => { const e = full - breath(full - start); place(e, now); return coda ? (coda as { at: number }).at + 0.02 : e; };
   let real = end;
   const inner = heldHandle(g, [n], start, rel(end, -1), 1, 0.003, release);
   const h: Handle = {

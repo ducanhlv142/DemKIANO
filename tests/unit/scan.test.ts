@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { jpegSize, jpegsToPdf, splitPages } from '../../omr/server.mjs';
 import { XmlEditor } from '../../src/importer/editXml';
 import { extractXml } from '../../src/importer/loadFile';
+import { autofix } from '../../src/importer/autofix';
+import { expandOrder } from '../../src/playback/performance';
 import { mergeParts } from '../../src/importer/merge';
 import { matchMeasures, missedStaves, parseOmr, skewOf, type ScanMeasure } from '../../src/importer/omr';
 import { parseScore } from '../../src/importer/parseScore';
@@ -120,4 +122,45 @@ describe('nối các phần Audiveris đọc riêng', () => {
     expect(r.map.map((m) => m?.doubt)).toEqual(['x', null, null]); expect(s.warnings.filter((w) => w.severe)).toEqual([]);
   });
   it('khác số khuông thì không nối bừa', () => { expect(mergeParts([part(0, 1), { xml: wrap([note('C', 4, 8)]), map: [null], lost: [] }])).toBeNull(); });
+});
+
+const T: Record<string, [string, number]> = { t: ['half', 24], h: ['half', 48], q: ['quarter', 24], e: ['eighth', 12], s: ['16th', 6] };
+/** Viết nhanh tiết tấu: h q e s, thêm chấm bằng dấu chấm, lặng bằng r đứng trước */
+const line = (s: string, staff: number, voice: number) => s.split(' ').map((w) => { const rest = w[0] === 'r', k = w.replace(/[r.]/g, ''), dot = w.endsWith('.'), [type, u] = T[k]!; return `<note>${rest ? '<rest/>' : `<pitch><step>${staff > 1 ? 'E' : 'C'}</step><octave>${staff > 1 ? 3 : 5}</octave></pitch>`}<duration>${dot ? u * 1.5 : u}</duration><voice>${voice}</voice><type>${type}</type>${dot ? '<dot/>' : ''}<staff>${staff}</staff></note>`; }).join('');
+const units = (s: string) => s.split(' ').reduce((n, w) => n + T[w.replace(/[r.]/g, '')]![1] * (w.endsWith('.') ? 1.5 : 1), 0);
+const two = (bars: [string, string][], time = '<time><beats>4</beats><beat-type>4</beat-type></time>') => `<score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${bars.map(([a, b], i) => `<measure number="${i + 1}">${i ? '' : `<attributes><divisions>24</divisions>${time}<staves>2</staves></attributes>`}${line(a, 1, 1)}<backup><duration>${units(a)}</duration></backup>${line(b, 2, 5)}</measure>`).join('')}</part></score-partwise>`;
+const none = (n: number) => Array.from({ length: n }, () => null);
+const lens = (xml: string, m: number, staff: number) => parseScore(xml).notes.filter((n) => n.measure === m && n.staff === staff).map((n) => n.dur.n / n.dur.d);
+describe('tự sửa trường độ theo ngữ cảnh', () => {
+  const ok: [string, string] = ['q q q q', 'e e e e h'];
+  it('khuông dưới thừa một phách vì dấu chấm: bỏ dấu chấm, không đụng khuông trên, hoàn tác được', () => {
+    const xml = two([ok, ['e e q. e s s e', 'e e e e h.'], ok]), r = autofix(xml, none(3));
+    expect(lens(r.xml, 1, 2)).toEqual([0.5, 0.5, 0.5, 0.5, 2]); expect(lens(r.xml, 1, 1)).toEqual(lens(xml, 1, 1)); expect(parseScore(r.xml).warnings.filter((w) => w.severe)).toEqual([]);
+    expect(r.guess.map((g) => g?.text ?? null)).toEqual([null, ['Khuông 2: bỏ dấu chấm ở Mi3 trắng chấm cho vừa số chỉ nhịp'], null]);
+    const e = new XmlEditor(r.xml); e.restoreMeasure(1, r.guess[1]!.old); expect(lens(e.toString(), 1, 2)).toEqual([0.5, 0.5, 0.5, 0.5, 3]);
+  });
+  it('bản đọc thật thiếu số 3: nhận ra đúng chùm ba', () => {
+    const { info, xml } = read('tiet-tau-tong-hop'), r = autofix(xml, matchMeasures(info.scores[0]!, numbers(xml)).map);
+    expect(r.guess.map((g) => g?.text.length ?? 0)).toEqual([0, 1, 0, 0, 0, 0]); expect(r.guess[1]!.text[0]).toMatch(/Đô5, Rê5, Mi5 là chùm ba/); expect(r.map.some((m) => m?.doubt)).toBe(false);
+    expect(content(r.xml)).toEqual(content(sampleXml('tiet-tau-tong-hop')).slice(0, content(r.xml).length));
+  });
+  it('bản đọc đúng thì không sửa gì', () => { for (const n of ['piano-hai-khuong', 'sao-vao-lai']) { const { info, xml } = read(n), r = autofix(xml, matchMeasures(info.scores[0]!, numbers(xml)).map); expect(r.guess.every((g) => g === null)).toBe(true); expect(content(r.xml)).toEqual(content(xml)); } });
+  it('khuông thiếu phách: thêm dấu chấm; ô lấy đà và ô cuối thì để yên', () => {
+    const r = autofix(two([['q', 'q'], ['q e q q', 'q q q q'], ok, ['h', 'h']]), none(4)); expect(r.guess.map((g) => !!g)).toEqual([false, true, false, false]); expect(lens(r.xml, 1, 1)).toEqual([1.5, 0.5, 1, 1]);
+  });
+  it('mọi khuông cùng thừa như nhau thì không đoán bừa', () => { const r = autofix(two([ok, ['q q q q q', 'h h q'], ok]), none(3)); expect(r.guess).toEqual([null, null, null]); });
+  it('không đọc được số chỉ nhịp: có nhịp trước đó thì hết nghi, cả bài không có thì suy ra', () => {
+    const st: ScanMeasure = { id: 1, page: 0, system: 0, x: 0, y: 0, w: 1, h: 1, doubt: 'Máy không đọc được số chỉ nhịp cho ô này.', noTime: true };
+    expect(autofix(two([ok, ok]), [st, st]).map.map((m) => m!.doubt)).toEqual([null, null]);
+    const r = autofix(two([['h q', 'q q q'], ['q q q', 'h.'], ['h.', 'q h']], ''), none(3)); expect(r.time).toBe('3/4'); expect(parseScore(r.xml).measures.map((m) => m.time.label)).toEqual(['3/4', '3/4', '3/4']);
+  });
+});
+describe('ô kết thay đổi', () => {
+  const N = note('C', 4, 8), start = (n: string) => `<barline location="left"><ending number="${n}" type="start"/></barline>`, stop = (n: string, rep = '') => `<barline location="right"><ending number="${n}" type="stop"/>${rep && '<repeat direction="backward"/>'}</barline>`;
+  const order = (ms: string[], a = 0, b = ms.length - 1) => expandOrder(parseScore(wrap(ms)).measures, a, b).order;
+  const song = [N, `<barline location="left"><repeat direction="forward"/></barline>${N}`, N, `${start('1')}${N}`, `${N}${stop('1', 'r')}`, `${start('2')}${N}${stop('2')}`, N];
+  it('lần 1 chơi ô kết 1, lần 2 bỏ qua để vào ô kết 2', () => expect(order(song)).toEqual([0, 1, 2, 3, 4, 1, 2, 5, 6]));
+  it('đoạn tập nằm giữa chừng thì chơi thẳng, không lặp vô hạn', () => { expect(order(song, 2, 4)).toEqual([2, 3, 4]); expect(order(song, 3, 3)).toEqual([3]); expect(order(song, 5, 6)).toEqual([5, 6]); expect(order(song, 1, 4)).toEqual([1, 2, 3, 4]); });
+  it('máy sót số 2, sót vạch đóng và dấu nhắc lại vẫn hiểu', () => expect(order([N, `${start('1')}${N}`, `${start('')}${N}`, N])).toEqual([0, 1, 0, 2, 3]));
+  it('kết 1, 2 rồi kết 3', () => expect(order([N, `${start('1, 2')}${N}${stop('1, 2', 'r')}`, `${start('3')}${N}${stop('3')}`])).toEqual([0, 1, 0, 1, 0, 2]));
 });

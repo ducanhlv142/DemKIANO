@@ -6,7 +6,7 @@ import type { Segment, Session } from '../playback/session';
 import { Painter } from './painter';
 
 export type PlayState = 'idle' | 'loading' | 'playing' | 'paused' | 'interrupted';
-interface Args { session: Session | null; scale: number; levels: Levels; voice: VoiceId; offsetMs: number; awake: boolean; onHalt(session: Session, measure: number | null): void; overlay: () => HTMLElement | null; hud: () => HTMLElement | null }
+interface Args { session: Session | null; scale: number; levels: Levels; voice: VoiceId; shift: number; offsetMs: number; awake: boolean; onHalt(session: Session, measure: number | null): void; overlay: () => HTMLElement | null; hud: () => HTMLElement | null }
 
 /** Cầu nối React ↔ bộ phát. React chỉ biết trạng thái nút; vị trí nhạc nằm ở đồng hồ âm thanh. */
 export function usePlayer(a: Args) {
@@ -58,7 +58,7 @@ export function usePlayer(a: Args) {
     const { m, resumed } = unlock();
     go('loading');
     await resumed;
-    await m.setVoice(args.current.voice);
+    await m.setVoice(args.current.voice, args.current.shift);
     setVoiceError(m.bankError);
     if (stateRef.current !== 'loading') return;
     m.setLevels(args.current.levels);
@@ -116,7 +116,7 @@ export function usePlayer(a: Args) {
   }, [go, halt, painter]);
 
   // Đổi tốc độ hay các lớp trong lúc phát
-  const { session, scale, levels, voice } = a;
+  const { session, scale, levels, voice, shift } = a;
   const prev = useRef<Session | null>(null);
   useEffect(() => {
     const e = engine.current, old = prev.current; prev.current = session;
@@ -128,7 +128,7 @@ export function usePlayer(a: Args) {
   useEffect(() => { mixer.current?.setLevels(levels); }, [levels]);
   const { awake } = a;
   useEffect(() => { if (awake) void keepAwake(); else { const w = wake.current; wake.current = null; void w?.release().catch(() => undefined); } }, [awake, keepAwake]);
-  useEffect(() => { const m = mixer.current; if (m) void m.setVoice(voice).then(() => setVoiceError(m.bankError)); }, [voice]);
+  useEffect(() => { const m = mixer.current; if (m) void m.setVoice(voice, shift).then(() => setVoiceError(m.bankError)); }, [voice, shift]);
 
   useEffect(() => {
     const timer = setInterval(() => engine.current?.pump(), 25);

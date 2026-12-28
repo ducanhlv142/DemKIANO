@@ -71,7 +71,7 @@ test('chưa từng bấm phát: báo sẵn sàng, tắt mạng và máy chủ, m
   }
   // Giọng chưa tải thì nói thật và vẫn chơi bằng giọng có sẵn
   await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Chọn và nghe thử giọng xướng âm' }).click();
-  await p.getByRole('button', { name: 'Nghe Nam 3' }).click(); await expect(p.getByRole('alert')).toContainText('mất mạng'); await p.getByRole('button', { name: 'Nghe Nữ 1' }).click(); await expect(p.getByRole('button', { name: 'Dừng Nữ 1' })).toBeVisible();
+  await p.getByRole('button', { name: 'Nghe Nam 2' }).click(); await expect(p.getByRole('alert')).toContainText('mất mạng'); await p.getByRole('button', { name: 'Nghe Nữ 1' }).click(); await expect(p.getByRole('button', { name: 'Dừng Nữ 1' })).toBeVisible();
   expect(errs).toEqual([]); await c.close();
 });
 test('giọng tùy chọn đã tải thì dùng được khi mất mạng', async () => {
@@ -88,14 +88,14 @@ test('bài riêng: lưu, đóng, mất mạng, mở lại đúng thiết lập, 
   const watch = (x: BrowserContext) => x.on('request', (r) => { sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`); }); watch(c);
   await p.goto(`${s.url}#tap`); await p.getByTestId('file').setInputFiles({ name: 'bai-mat.musicxml', mimeType: 'text/xml', buffer: Buffer.from(PIANO) });
   await p.getByRole('button', { name: 'Lưu trên máy này' }).click(); await expect(p.getByText('Đã lưu bài trên máy này.')).toBeVisible();
-  await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await p.getByLabel('Ô đầu').fill('3'); await p.getByLabel('Ô đầu').press('Enter'); await p.getByRole('combobox', { name: /^Khuông\s*Khuông còn lại/ }).selectOption('1'); await p.getByRole('button', { name: 'Đóng' }).click();
+  await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await p.getByLabel('Ô đầu').fill('3'); await p.getByLabel('Ô đầu').press('Enter'); await p.getByRole('combobox', { name: /^Khuông\s*Khuông còn lại/ }).selectOption('1'); await p.getByRole('button', { name: 'Đóng', exact: true }).click();
   await p.getByLabel('Số phách mỗi phút').fill('50'); await p.getByLabel('Số phách mỗi phút').press('Enter');
   await p.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(p.locator('[data-h=bar]')).toHaveText('Ô 4', { timeout: 20_000 }); await p.getByRole('button', { name: 'Tạm dừng' }).click();
   const range = await p.getByTestId('range').textContent();
   await p.goto(s.url); await ready(p); await c.close(); await s.down(); ({ c, p } = await open(true)); watch(c); await listen(c);
   await p.goto(s.url); await p.getByRole('button', { name: /^Tập tiếp/ }).click(); await expect(p.getByTestId('range')).toHaveText(range!); await expect(p.getByLabel('Số phách mỗi phút')).toHaveValue('50');
   await expect(p.locator('[data-h=bar]')).toHaveText('Ô 4'); await p.waitForTimeout(500); expect(await level(p)).toBe(0);
-  await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await expect(p.getByRole('combobox', { name: /^Khuông\s*Khuông còn lại/ })).toHaveValue('1'); await p.getByRole('button', { name: 'Đóng' }).click();
+  await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await expect(p.getByRole('combobox', { name: /^Khuông\s*Khuông còn lại/ })).toHaveValue('1'); await p.getByRole('button', { name: 'Đóng', exact: true }).click();
   // Nhập thêm tệp nén khi đang mất mạng, rồi tải lại trang giữa lúc tập bài đã lưu
   await p.getByTestId('file').setInputFiles(MXL); await expect(p.locator('.hits button')).toHaveCount(4); await p.getByRole('button', { name: 'Lưu trên máy này' }).click(); await expect(p.getByText('Đã lưu bài trên máy này.')).toBeVisible();
   await p.reload(); await expect(p.locator('.hits button')).toHaveCount(4);
@@ -107,7 +107,7 @@ test('bài riêng: lưu, đóng, mất mạng, mở lại đúng thiết lập, 
 });
 test('bản mới khi đang tập: không đứt nhịp, tải lỗi giữ bản cũ, để sau, rồi cập nhật giữ nguyên bài', async () => {
   const s = new Site(A); await s.up(); const open = await profile('cap-nhat'), { c, p } = await open();
-  const ver = async () => { await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Trợ giúp và thêm vào màn hình chính' }).click(); const t = await p.getByText(/^Phiên bản/).textContent(); await p.getByRole('button', { name: 'Đóng' }).click(); return t; };
+  const ver = async () => { await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Trợ giúp và thêm vào màn hình chính' }).click(); const t = await p.getByText(/^Phiên bản/).textContent(); await p.getByRole('button', { name: 'Đóng', exact: true }).click(); return t; };
   await p.goto(s.url); await ready(p); await p.goto(`${s.url}#tap`); await p.reload();
   await p.getByTestId('file').setInputFiles(MXL); await p.getByRole('button', { name: 'Lưu trên máy này' }).click(); await p.getByLabel('Số phách mỗi phút').fill('90'); await p.getByLabel('Số phách mỗi phút').press('Enter');
   await p.evaluate(() => { const w = window as unknown as { gaps: number[]; mark: string }; w.mark = 'cu'; w.gaps = []; let last = performance.now(); const f = () => { const n = performance.now(); w.gaps.push(n - last); last = n; requestAnimationFrame(f); }; f(); });
@@ -140,7 +140,7 @@ test('hết chỗ lưu: báo thật, vẫn tập; làm mới bộ ứng dụng k
   await p.getByTestId('file').setInputFiles(MXL); await p.getByRole('button', { name: 'Lưu trên máy này' }).click(); await expect(p.getByText('Đã lưu bài trên máy này.')).toBeVisible();
   await p.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('đầy', 'QuotaExceededError'); }; });
   await p.getByTestId('file').setInputFiles({ name: 'b.musicxml', mimeType: 'text/xml', buffer: Buffer.from(PIANO) }); await p.getByRole('button', { name: 'Lưu trên máy này' }).click();
-  await expect(p.getByRole('alert')).toContainText('không còn đủ chỗ'); await p.getByRole('button', { name: 'Đóng' }).click(); await p.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(p.locator('.overlay .now').first()).toBeVisible({ timeout: 9000 }); await p.getByRole('button', { name: 'Tạm dừng' }).click();
+  await expect(p.getByRole('alert')).toContainText('không còn đủ chỗ'); await p.getByRole('button', { name: 'Đóng', exact: true }).click(); await p.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(p.locator('.overlay .now').first()).toBeVisible({ timeout: 9000 }); await p.getByRole('button', { name: 'Tạm dừng' }).click();
   await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Trợ giúp và thêm vào màn hình chính' }).click();
   await Promise.all([p.waitForEvent('load'), p.getByRole('button', { name: /^Làm mới bộ ứng dụng/ }).click()]);
   await p.getByRole('button', { name: 'Bài nhạc' }).click(); await expect(p.locator('.mine li')).toHaveCount(1); await p.getByRole('button', { name: 'Trợ giúp và thêm vào màn hình chính' }).click(); await ready(p); await c.close(); await s.down();

@@ -14,8 +14,8 @@ export function yin(x: Float32Array, sr: number, fmin = 45, fmax = 1200): number
 export function pitch(x: Float32Array, sr: number): number {
   const f0 = yin(x, sr);
   const mag = (f: number) => { let re = 0, im = 0; const w = (2 * Math.PI * f) / sr, N = x.length; for (let i = 0; i < N; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N); re += x[i]! * h * Math.cos(w * i); im += x[i]! * h * Math.sin(w * i); } return re * re + im * im; };
-  let best = f0, step = 8;
-  for (let r = 0; r < 4; r++) { let m = -1, bf = best; for (let c = -6; c <= 6; c++) { const f = best * 2 ** ((c * step) / 1200), v = mag(f); if (v > m) { m = v; bf = f; } } best = bf; step /= 5; }
+  let best = f0, step = 8; // dò đủ rộng (±150 cent) vì YIN lệch được hơn nửa cung ở đoạn âm đang đổi độ to
+  for (let r = 0; r < 4; r++) { let m = -1, bf = best; for (let c = r ? -6 : -19; c <= (r ? 6 : 19); c++) { const f = best * 2 ** ((c * step) / 1200), v = mag(f); if (v > m) { m = v; bf = f; } } best = bf; step /= 5; }
   return best;
 }
 export const cents = (f: number, midi: number) => 1200 * Math.log2(f / (440 * 2 ** ((midi - 69) / 12)));

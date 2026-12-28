@@ -1,34 +1,33 @@
 import type { Syllable } from '../model/pitch';
 import demBin from '../voice/dem.bin?url';
 import demMeta from '../voice/dem.json';
+import demNamBin from '../voice/dem_nam.bin?url';
+import demNamMeta from '../voice/dem_nam.json';
 import nuMeta from '../voice/nu.json';
 import nu2Meta from '../voice/nu2.json';
-import nu3Meta from '../voice/nu3.json';
 import treMeta from '../voice/tre.json';
 import namMeta from '../voice/nam.json';
-import nam2Meta from '../voice/nam2.json';
 import nam3Meta from '../voice/nam3.json';
 import tramMeta from '../voice/tram.json';
 
 export interface SungSample { midi: number; vowel: number; loopStart: number; loopEnd: number; main: AudioBuffer; coda: AudioBuffer | null }
-export type VoiceId = 'nu' | 'nu2' | 'nu3' | 'tre' | 'nam' | 'nam2' | 'nam3' | 'tram';
+export type VoiceId = 'nu' | 'nu2' | 'tre' | 'nam' | 'nam3' | 'tram';
 export interface SungVoice { id: VoiceId; low: number; high: number; syl: Record<Syllable, SungSample[]> }
 export interface VoiceBank { voices: Map<VoiceId, SungVoice>; count: Map<number, AudioBuffer> }
 type Meta = typeof nuMeta;
 const urls = import.meta.glob('../voice/*.bin', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 /** Số mẫu âm mà tệp .bin phải có, để phát hiện tải thiếu. */
 const total = (m: { items: { main?: number[]; coda?: number[]; at?: number[] }[] }) => m.items.reduce((s, i) => s + (i.main?.[1] ?? 0) + (i.coda?.[1] ?? 0) + (i.at?.[1] ?? 0), 0);
-const def = (id: VoiceId, name: string, about: string, meta: unknown, core = false) => ({ id, name, about, core, meta: meta as Meta, url: urls[`../voice/${id}.bin`]!, bytes: total(meta as Meta) * 2, low: (meta as Meta).low - 2, high: (meta as Meta).high + 2 });
+/** `mid`: cao độ giữa tầm mà lời nghe rõ nhất; hát quá cao thì nguyên âm nhòe vào nhau. */
+const def = (id: VoiceId, name: string, about: string, meta: unknown, mid: number, male = false, core = false) => ({ id, name, about, mid, male, core, meta: meta as Meta, url: urls[`../voice/${id}.bin`]!, bytes: total(meta as Meta) * 2, low: (meta as Meta).low - 2, high: (meta as Meta).high + 2 });
 /** `core`: hai giọng luôn có sẵn khi mất mạng; các giọng khác tải khi người dùng chọn. `low`/`high` là vùng đã đo (MIDI, kể cả ±2 bán âm quanh mẫu ngoài cùng). */
 export const VOICES = [
-  def('nu', 'Nữ 1', 'Giọng mặc định', nuMeta, true),
-  def('nu2', 'Nữ 2', 'Người nói khác, âm sắc tối hơn Nữ 1', nu2Meta),
-  def('nu3', 'Nữ 3', 'Gần với Nữ 1', nu3Meta),
-  def('tre', 'Giọng trẻ', 'Dựng từ Nữ 3, khoang miệng thu nhỏ', treMeta),
-  def('nam', 'Nam 1', 'Giọng mặc định cho dòng nhạc thấp', namMeta, true),
-  def('nam2', 'Nam 2', 'Gần với Nam 1', nam2Meta),
-  def('nam3', 'Nam 3', 'Người nói khác hẳn Nam 1', nam3Meta),
-  def('tram', 'Nam trầm', 'Dựng từ Nam 2, hát được thấp nhất', tramMeta),
+  def('nu', 'Nữ 1', 'Giọng mặc định, sáng', nuMeta, 62, false, true),
+  def('nu2', 'Nữ trầm', 'Người khác, tối và dày hơn', nu2Meta, 59),
+  def('tre', 'Giọng trẻ', 'Sáng và mỏng như trẻ em', treMeta, 65),
+  def('nam', 'Nam 1', 'Giọng nam mặc định', namMeta, 51, true, true),
+  def('nam3', 'Nam 2', 'Người khác Nam 1', nam3Meta, 51, true),
+  def('tram', 'Nam trầm', 'Trầm nhất', tramMeta, 46, true),
 ];
 export const voiceOf = (id: VoiceId) => VOICES.find((v) => v.id === id) ?? VOICES[0]!;
 
@@ -65,16 +64,26 @@ export async function loadVoice(ctx: BaseAudioContext, id: VoiceId): Promise<Sun
     syl[it.syl as Syllable].push({ midi: it.midi, vowel: it.vowel, loopStart: it.loopStart, loopEnd: it.loopEnd, main: buffer(ctx, data, it.main, meta.sampleRate), coda: it.coda ? buffer(ctx, data, it.coda, meta.sampleRate) : null });
   return { id, low, high, syl };
 }
-export async function loadCount(ctx: BaseAudioContext): Promise<Map<number, AudioBuffer>> {
-  const d = await pcm(demBin, total(demMeta));
-  return new Map(demMeta.items.map((i) => [i.n, buffer(ctx, d, i.at, demMeta.sampleRate)]));
+/** Giọng đếm cùng giới với giọng xướng âm. */
+export async function loadCount(ctx: BaseAudioContext, male: boolean): Promise<Map<number, AudioBuffer>> {
+  const [url, meta] = male ? [demNamBin, demNamMeta] : [demBin, demMeta], d = await pcm(url, total(meta));
+  return new Map(meta.items.map((i) => [i.n, buffer(ctx, d, i.at, meta.sampleRate)]));
 }
 export async function loadBank(ctx: BaseAudioContext, id: VoiceId): Promise<VoiceBank> {
-  const [v, count] = await Promise.all([loadVoice(ctx, id), loadCount(ctx)]);
+  const [v, count] = await Promise.all([loadVoice(ctx, id), loadCount(ctx, voiceOf(id).male)]);
   return { voices: new Map([[id, v]]), count };
 }
 /** Tự chọn giữa hai giọng mặc định: giọng phủ được nhiều nốt hơn; ngang nhau thì dùng giọng nữ. */
 export function pickVoice(midis: number[]): VoiceId {
   const cover = (id: VoiceId) => { const v = voiceOf(id); return midis.filter((m) => m >= v.low && m <= v.high).length; };
   return cover('nam') > cover('nu') ? 'nam' : 'nu';
+}
+/**
+ * Số bán âm dời cả dòng hát (bội của 12) để vừa tầm giọng và nghe rõ lời. Tên nốt không đổi, đàn mẫu vẫn đúng quãng tám gốc.
+ */
+export function octaveFor(id: VoiceId, midis: number[]): number {
+  if (!midis.length) return 0;
+  const v = voiceOf(id), med = [...midis].sort((a, b) => a - b)[midis.length >> 1]!;
+  const score = (k: number) => 100 * (midis.filter((m) => m + k >= v.low && m + k <= v.high).length / midis.length) - Math.abs(med + k - v.mid);
+  return [0, -12, -24, 12, 24, -36].reduce((a, b) => (score(b) > score(a) ? b : a));
 }

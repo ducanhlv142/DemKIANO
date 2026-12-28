@@ -1,7 +1,9 @@
-import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { voiceOf, VOICES, type VoiceId } from '../audio/bank';
 import type { Score } from '../model/types';
 import type { Layer, PracticeConfig } from '../playback/session';
+import { toWav } from '../audio/offline';
+import { previewClip } from './VoiceLab';
 import { NumberBox } from './App';
 import { PROFILES, profileOf } from './profiles';
 import { store, type GlobalPrefs, type SongPrefs } from './storage';
@@ -10,7 +12,7 @@ const LAYER_NAMES: [Layer, string][] = [['click', 'Tiếng phách'], ['count', '
 const KEY_NAMES: [string, string][] = [['toggle', 'Phát / dừng'], ['toA', 'Về A'], ['slower', 'Chậm hơn'], ['faster', 'Nhanh hơn']];
 interface Props {
   score: Score; prefs: SongPrefs; patch(f: (p: SongPrefs) => SongPrefs): void; setCfg(c: Partial<PracticeConfig>): void;
-  global: GlobalPrefs; setGlobal: Dispatch<SetStateAction<GlobalPrefs>>; autoVoice: VoiceId; onLab(): void;
+  global: GlobalPrefs; setGlobal: Dispatch<SetStateAction<GlobalPrefs>>; autoVoice: VoiceId; /** Giọng đang hát thật và quãng tám đang dùng */ sings: { voice: VoiceId; shift: number; outside: number; total: number; error: string | null }; playing: boolean; onLab(): void;
   onClose(): void; onProfile(id: string): void; onPart(i: number): void; onClear(): void;
 }
 const Row = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => <label className="row"><span>{label}{hint && <small>{hint}</small>}</span>{children}</label>;
@@ -18,9 +20,22 @@ const Check = ({ label, on, set, hint }: { label: string; on: boolean; set(v: bo
 function Pick<T extends string | number>({ label, value, options, set, hint }: { label: string; value: T; options: [T, string][]; set(v: T): void; hint?: string }) {
   return <Row label={label} hint={hint}><select value={String(value)} onChange={(e) => set(options.find((o) => String(o[0]) === e.target.value)![0])}>{options.map(([v, n]) => <option key={String(v)} value={String(v)}>{n}</option>)}</select></Row>;
 }
-export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoVoice, onLab, onClose, onProfile, onPart, onClear }: Props) {
+export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoVoice, sings, playing, onLab, onClose, onProfile, onPart, onClear }: Props) {
   const { cfg, levels } = prefs, part = score.parts[cfg.part]!, prof = profileOf(prefs.profile);
-  const [ask, setAsk] = useState(false);
+  const [ask, setAsk] = useState(false), [saved, setSaved] = useState<'' | 'xong' | 'tam'>('');
+  // Đổi là áp dụng và ghi vào máy ngay; dòng này chỉ báo lại cho người dùng thấy
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } setSaved(store.persistent ? 'xong' : 'tam'); }, [prefs, global]);
+  const clip = useRef<HTMLAudioElement | null>(null), turn = useRef(0);
+  const hush = () => { turn.current++; clip.current?.pause(); if (clip.current?.src) URL.revokeObjectURL(clip.current.src); clip.current = null; };
+  useEffect(() => hush, []);
+  /** Đang dừng thì hát thử vài nốt để nghe ra ngay giọng vừa chọn; đang phát thì bài tự chuyển giọng. */
+  const pickVoice = (voicePick: 'auto' | VoiceId) => {
+    setGlobal((g) => ({ ...g, voicePick })); hush(); if (playing) return;
+    const me = turn.current, a = (clip.current = new Audio());
+    void previewClip(voicePick === 'auto' ? autoVoice : voicePick).then((b) => { if (turn.current !== me) return; a.src = URL.createObjectURL(toWav(b)); return a.play(); }).catch(() => undefined);
+  };
+  const oct = Math.abs(sings.shift) / 12, where = sings.shift ? `${sings.shift < 0 ? 'thấp' : 'cao'} hơn bản nhạc ${oct === 1 ? 'một' : oct === 2 ? 'hai' : oct} quãng tám` : 'đúng quãng tám bản nhạc';
   const voices = cfg.staff ? part.voices[cfg.staff - 1] ?? [] : [];
   const byNo = (v: number) => Math.min(score.measures.length, Math.max(1, v)) - 1;
   const minor = score.warnings.filter((w) => !w.severe);
@@ -57,9 +72,11 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
       {voices.length > 1 && <Pick label="Bè trong khuông" value={cfg.voice} options={[['', 'Tất cả'], ...voices.map((v): [string, string] => [v, `Bè ${v}`])]} set={(v) => setCfg({ voice: v })} />}
       {score.parts.length > 1 && <Check label="Chỉ hiện khuông của bè này" on={prefs.soloView} set={(v) => patch((p) => ({ ...p, soloView: v }))} />}
       {!part.percussion && <>
-        <Pick label="Âm đàn mẫu" value={cfg.timbre} options={[['sustain', 'Tổng hợp, ngân đều'], ['pluck', 'Tổng hợp, tắt dần'], ['reed', 'Tổng hợp, kiểu kèn dăm']]} set={(v) => setCfg({ timbre: v })} hint="Âm tổng hợp đơn giản, không mô phỏng nhạc cụ thật" />
+        <Pick label="Âm đàn mẫu" value={cfg.timbre} options={[['sustain', 'Tổng hợp, ngân đều'], ['pluck', 'Tổng hợp, tắt dần'], ['reed', 'Tổng hợp, kiểu kèn dăm'], ['tranh', 'Tổng hợp, kiểu đàn tranh'], ['tyba', 'Tổng hợp, kiểu đàn tỳ bà']]} set={(v) => setCfg({ timbre: v })} hint="Âm tổng hợp đơn giản, không mô phỏng nhạc cụ thật" />
         <h3>Xướng âm (Đô cố định)</h3>
-        <Pick label="Giọng" value={global.voicePick} options={[['auto', `Tự chọn (${voiceOf(autoVoice).name})`], ...VOICES.map((v): [VoiceId, string] => [v.id, v.name])]} set={(voicePick) => setGlobal((g) => ({ ...g, voicePick }))} hint="Dùng cho mọi bài" />
+        <Pick label="Giọng" value={global.voicePick} options={[['auto', `Tự chọn (${voiceOf(autoVoice).name})`], ...VOICES.map((v): [VoiceId, string] => [v.id, v.name])]} set={pickVoice} hint="Dùng cho mọi bài, giọng đếm đổi theo" />
+        <p className="hint" role="status" data-testid="sings">{sings.error ?? `Đang dùng ${voiceOf(sings.voice).name}, hát ${where}.${sings.outside ? ` ${sings.outside}/${sings.total} nốt ngoài tầm giọng, chỉ có tiếng đàn dẫn.` : ''}`}</p>
+        <Pick label="Hát ở quãng tám" value={global.singOctave} options={[['vua', 'Vừa giọng, rõ lời'], ['goc', 'Đúng bản nhạc']]} set={(singOctave) => setGlobal((g) => ({ ...g, singOctave }))} hint="Đàn mẫu luôn đúng quãng tám bản nhạc" />
         <button type="button" className="wide ghost" onClick={onLab}>Nghe thử để so các giọng</button>
         {part.staves > 1 && cfg.staff === 0 && <Pick label="Hát theo khuông" value={cfg.singStaff} options={[[0, 'Mọi khuông'], [1, 'Khuông trên'], [2, 'Khuông dưới']]} set={(v) => setCfg({ singStaff: v })} />}
         <Pick label="Khi có hợp âm, hát" value={cfg.chordPick} options={[['high', 'Nốt cao nhất'], ['low', 'Nốt thấp nhất']]} set={(v) => setCfg({ chordPick: v })} hint="Đây là quy tắc chọn nốt, không phải phân tích giai điệu" />
@@ -80,6 +97,7 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
       <p className="hint">{store.persistent ? 'Tùy chọn, đoạn tập và chỗ dừng được nhớ theo từng bài trên thiết bị này.' : 'Trình duyệt không cho lưu; tùy chọn chỉ giữ tới khi đóng trang.'}</p>
       {ask ? <div className="row"><span>Xóa mọi tùy chọn và mọi bài đã lưu?</span><span className="pair"><button type="button" onClick={() => { onClear(); setAsk(false); }}>Xóa</button><button type="button" onClick={() => setAsk(false)}>Thôi</button></span></div> : <button type="button" className="wide ghost" onClick={() => setAsk(true)}>Xóa dữ liệu đã lưu</button>}
       {minor.length > 0 && <><h3>Ghi chú về bản nhạc</h3><ul className="hint">{minor.map((w) => <li key={w.text + w.measure}>{w.measure === null ? '' : `Ô ${score.measures[w.measure]!.number}: `}{w.text}</li>)}</ul></>}
+      <div className="apply"><span role="status">{saved === 'xong' ? 'Đã áp dụng và lưu.' : saved === 'tam' ? 'Đã áp dụng. Trình duyệt chặn lưu nên chỉ giữ tới khi đóng trang.' : 'Đổi mục nào có tác dụng ngay mục đó.'}</span><button type="button" className="go" onClick={onClose}>Lưu và đóng</button></div>
     </aside>
   );
 }
