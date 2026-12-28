@@ -24,13 +24,19 @@ export class Painter {
   private lead = -1;
   private pool: HTMLElement[] = [];
   scrollLock = false;
+  /** Tắt các chuyển động thêm khi người dùng chọn "Nhẹ". */
+  lively = true;
+  private parts = new Map<string, HTMLElement>();
+  private beatAt = '';
   constructor(private overlay: () => HTMLElement | null, private hud: () => HTMLElement | null) {}
   setLayout(l: Layout | null, scroller: HTMLElement) { this.layout = l; this.scroller = scroller; this.lastSystem = -1; }
   reset() { this.lastSystem = -1; this.lead = -1; }
 
   paint(pos: Position | null, s: Session, scale: number) {
     const hud = this.hud(); if (!hud) return;
-    const q = (n: string) => hud.querySelector(`[data-h=${n}]`);
+    const root = hud.parentElement!, stage = this.part(root, 'stage');
+    const q = (n: string) => this.part(root, n);
+    const mark = (k: string, v: string) => { for (const e of [hud, root, stage]) if (e && e.dataset[k] !== v) e.dataset[k] = v; };
     const seg = pos?.seg, t = pos?.t ?? 0, perf = s.perf;
     const music = seg && seg.kind !== 'count';
     // --- phách ---
@@ -41,9 +47,12 @@ export class Painter {
     if (lamps.childElementCount !== beat.of) lamps.replaceChildren(...Array.from({ length: beat.of }, (_, i) => { const e = document.createElement('b'); e.textContent = String(i + 1); return e; }));
     const phase = seg ? Math.min(1, Math.max(0, (t - beat.t) / beat.d)) : 1;
     [...lamps.children].forEach((e, i) => { const on = !!seg && i === beat.n - 1; e.className = on ? 'on' : ''; (e as HTMLElement).style.setProperty('--p', on ? String(1 - phase) : '0'); });
+    // Mỗi phách sàn diễn nháy một lần; chỉ chạm vào DOM khi sang phách mới
+    const id = seg ? `${pos!.index}:${bi}` : '';
+    if (stage && id !== this.beatAt) { this.beatAt = id; if (id) { stage.dataset.beat = stage.dataset.beat === 'a' ? 'b' : 'a'; stage.dataset.one = String(beat.n === 1); } else delete stage.dataset.beat; }
     // --- lượt ---
-    hud.dataset.kind = seg?.kind ?? 'idle';
-    set(q('turn'), !seg ? 'SẴN SÀNG' : s.cfg.mode === 'steady' && seg.kind === 'play' ? 'CHƠI CÙNG' : LABEL[seg.kind]);
+    mark('kind', seg?.kind ?? 'idle');
+    this.say(q('turn'), !seg ? 'SẴN SÀNG' : s.cfg.mode === 'steady' && seg.kind === 'play' ? 'CHƠI CÙNG' : LABEL[seg.kind]);
     set(q('next'), !seg ? '' : seg.next ? `Kế tiếp: ${seg.next === 'demo' ? 'nghe mẫu' : s.cfg.mode === 'steady' ? (seg.kind === 'count' ? 'vào nhạc' : 'lặp lại') : seg.kind === 'play' ? 'bạn chơi lại' : 'đến bạn chơi'}` : 'Lượt cuối');
     // --- nốt ---
     const mine = s.practice;
@@ -66,9 +75,9 @@ export class Painter {
       main = chordName(now, s); const n = now[0];
       if (n) { hold = 1 - (t - n.t) / n.d; const k = until(Math.max(...now.map((x) => x.t + x.d))); sub = `Ngân còn ${k} phách`; }
     }
-    set(q('main'), main); set(q('sub'), sub);
-    hud.dataset.state = state;
-    (q('hold') as HTMLElement).style.transform = `scaleX(${hold})`;
+    this.say(q('main'), main); set(q('sub'), sub);
+    mark('state', state);
+    q('hold')!.style.transform = `scaleX(${hold})`;
     set(q('then'), rest || seg?.kind === 'count' || !seg ? '' : next.length ? `Tới: ${chordName(next, s)}` : wrap.length ? `Đầu đoạn: ${chordName(wrap, s)}` : '');
     // --- ký hiệu hợp âm ---
     const pm = music ? [...perf.measures].reverse().find((m) => m.t <= t + 1e-6) : perf.measures[0];
@@ -84,6 +93,18 @@ export class Painter {
     set(q('bar'), pm ? `Ô ${s.score.measures[pm.index]!.number}${pm.repeated ? ` (lần ${pm.occ})` : ''}` : '');
     set(q('bpm'), `${Math.round(scale * 100)}%`);
     this.paintScore(music ? t : null, seg?.kind ?? null, now, next.length ? next : wrap, s, pm?.index ?? s.cfg.from, beat.d);
+  }
+
+  private part(root: HTMLElement, n: string) {
+    let e = this.parts.get(n);
+    if (!e?.isConnected) { e = root.querySelector<HTMLElement>(`[data-h=${n}]`) ?? undefined; if (e) this.parts.set(n, e); else this.parts.delete(n); }
+    return e ?? null;
+  }
+  /** Đổi chữ kèm một cú nảy nhỏ. */
+  private say(e: HTMLElement | null, v: string) {
+    if (!e || e.textContent === v) return;
+    e.textContent = v;
+    if (this.lively && !matchMedia('(prefers-reduced-motion: reduce)').matches) e.animate([{ transform: 'translateY(5px) scale(.9)', opacity: 0.4 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 190, easing: 'ease-out' });
   }
 
   private paintScore(t: number | null, kind: string | null, now: PerfNote[], next: PerfNote[], s: Session, measure: number, beatLen: number) {

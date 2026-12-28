@@ -54,7 +54,7 @@ export function VoiceLab({ pick, auto, onPick, onClose }: { pick: 'auto' | Voice
     <p className="hint">Bấm Nghe để so các giọng, rồi chọn giọng bạn thấy hợp. Giọng đã chọn dùng cho mọi bài.</p>
     <ul className="voices">
       <li className={pick === 'auto' ? 'on' : ''}><div><b>Tự chọn theo bài</b><span>Nữ 1 hoặc Nam 1, tùy bài cao hay thấp. Bài này: {voiceOf(auto).name}</span></div><button type="button" aria-pressed={pick === 'auto'} onClick={() => onPick('auto')}>{pick === 'auto' ? 'Đang dùng' : 'Chọn'}</button></li>
-      {VOICES.map((v) => <li key={v.id} className={pick === v.id ? 'on' : ''}>
+      {VOICES.map((v) => <li key={v.id} className={`${pick === v.id ? 'on' : ''} ${playing === v.id ? 'hear' : ''}`}>
         <div><b>{v.name}</b><span>{v.about}</span><small>{v.core ? 'Có sẵn trong app' : have.has(v.id) ? 'Đã tải về máy' : `Tải khi nghe hoặc chọn, ${(v.bytes / 1e6).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`}</small></div>
         <button type="button" aria-label={`${playing === v.id ? 'Dừng' : 'Nghe'} ${v.name}`} disabled={busy === v.id} onClick={() => void hear(v.id)}>{busy === v.id ? 'Đang tải' : playing === v.id ? 'Dừng' : 'Nghe'}</button>
         <button type="button" aria-label={`Chọn ${v.name}`} aria-pressed={pick === v.id} onClick={() => onPick(v.id)}>{pick === v.id ? 'Đang dùng' : 'Chọn'}</button></li>)}

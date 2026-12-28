@@ -2,6 +2,8 @@ import { useState, useSyncExternalStore } from 'react';
 import { APP_NAME, VERSION } from '../config';
 import { applyUpdate, install, offline, refreshApp, retryOffline } from '../pwa/offline';
 import type { LastSong } from './storage';
+import { StageGrid } from './stage/StagePicker';
+import type { StageId } from './stage/stages';
 
 const mb = (n: number) => `${(n / 1e6).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`;
 export const useOffline = () => useSyncExternalStore(offline.subscribe, offline.get);
@@ -24,14 +26,15 @@ export function UpdateBar({ onSave }: { onSave(): void }) {
     <span className="pair"><button type="button" onClick={() => { onSave(); void applyUpdate().then((m) => { if (m) setMsg(m); }); }}>Cập nhật</button><button type="button" onClick={() => setLater(true)}>Để sau</button></span></div>;
 }
 
-export function Home({ last, onTry, onResume, onOpen, onHelp }: { last: LastSong | null; onTry(): void; onResume(): void; onOpen(): void; onHelp(): void }) {
+export function Home({ last, onTry, onResume, onOpen, onHelp, stage, onStage }: { last: LastSong | null; onTry(): void; onResume(): void; onOpen(): void; onHelp(): void; stage: StageId; onStage(id: StageId): void }) {
   return <div className="home" role="region" aria-label="Màn hình đầu">
     <div className="homein">
-      <h1>{APP_NAME}</h1><p>Nghe mẫu, bắt nhịp, xướng âm và tập từng đoạn cùng bản nhạc.</p>
+      <h1>{APP_NAME}</h1><p className="lede">Nghe mẫu, bắt nhịp, xướng âm và tập từng đoạn cùng bản nhạc.</p>
       {last && <button type="button" className="big1" onClick={onResume}><b>Tập tiếp</b><span>{last.title}, {last.range}, {last.bpm}</span></button>}
       <button type="button" className={last ? 'big2' : 'big1'} onClick={onTry}><b>Tập thử ngay</b><span>Bài 12 ô có sẵn: nghe mẫu một lượt rồi tự chơi, có hai ô nghỉ</span></button>
       <button type="button" className="big2" onClick={onOpen}><b>Mở bản nhạc</b><span>MusicXML trên máy, bài đã lưu hoặc bài mẫu</span></button>
       <UpdateBar onSave={() => undefined} />
+      <StageGrid small value={stage} onPick={onStage} />
       <OfflineNote />
       <button type="button" className="link" onClick={onHelp}>Trợ giúp và thêm vào màn hình chính</button>
     </div>
