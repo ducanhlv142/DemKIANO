@@ -124,9 +124,9 @@ test('bản mới khi đang tập: không đứt nhịp, tải lỗi giữ bản
   // Tab khác đang tập thì chưa cho đổi
   const q = await c.newPage(); await q.goto(`${s.url}#tap`); await q.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(turn(q)).toHaveText('CHƠI CÙNG', { timeout: 9000 });
   await p.reload(); await p.getByRole('button', { name: 'Cập nhật', exact: true }).click(); await expect(p.getByTestId('update')).toContainText('Một tab khác đang tập'); await expect(q.getByRole('button', { name: 'Tạm dừng' })).toBeVisible();
-  await q.getByRole('button', { name: 'Tạm dừng' }).click();
+  await q.getByRole('button', { name: 'Tạm dừng' }).click(); await expect(q.getByRole('button', { name: 'Tiếp tục', exact: true })).toBeVisible();
   // Đợi trang tự tải lại xong rồi mới mở bảng, nếu không lần bấm rơi vào trang cũ và chờ mãi
-  await Promise.all([p.waitForEvent('load'), p.getByRole('button', { name: 'Cập nhật', exact: true }).click()]);
+  await Promise.all([p.waitForEvent('load', { timeout: 15_000 }), p.getByRole('button', { name: 'Cập nhật', exact: true }).click()]);
   await expect.poll(async () => { try { return await ver(); } catch { return ''; } }, { timeout: 20_000 }).toContain('thử B');
   await expect(p.locator('.hits button')).toHaveCount(4); await expect(p.getByLabel('Số phách mỗi phút')).toHaveValue('90'); await expect(q.getByTestId('update')).toBeVisible();
   await c.close(); await s.down();
