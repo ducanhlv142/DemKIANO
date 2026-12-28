@@ -3,7 +3,7 @@
 Phiên bản 1.0.0 theo đặc tả V3. Bảng trạng thái từng tính năng nằm trong README.
 
 ## Kết quả kiểm thử gần nhất
-Môi trường: Linux, Node 22, Chrome 159 không màn hình. `npm run check` đạt: typecheck, lint, 86/86 unit, 53/53 Playwright (20 đo âm thanh, 26 luồng trình duyệt và đọc ảnh, 7 luồng ngoại tuyến và cập nhật). WebKit không tải được trong môi trường này nên chưa thử.
+Môi trường: Linux, Node 22, Chrome 159 không màn hình. `npm run check` đạt: typecheck, lint, 86/86 unit, 54/54 Playwright (20 đo âm thanh, 26 luồng trình duyệt và đọc ảnh, 8 luồng ngoại tuyến và cập nhật). WebKit không tải được trong môi trường này nên chưa thử.
 
 Ngoại tuyến (hồ sơ Chrome thật trên đĩa, tắt máy chủ và bật chế độ offline trước khi mở lại):
 
