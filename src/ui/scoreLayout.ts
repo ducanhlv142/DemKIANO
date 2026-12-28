@@ -10,6 +10,9 @@ export interface Layout { measures: Map<number, MeasureBox>; systems: Box[]; not
 export const noteKey = (n: ScoreNote) =>
   `${n.part}|${n.staff}|${n.measure}|${Math.round(num(n.onset) * 960)}|${n.written ? n.written.octave * 7 + 'CDEFGAB'.indexOf(n.written.step) : 'x'}`;
 
+/** Khuông nhạc đo bề rộng chữ lúc vẽ, nên phông phải về trước. Mạng chậm thì vẽ luôn bằng phông dự phòng. */
+export const scoreFont = () => Promise.race([document.fonts.load('400 16px Lora', 'aệ').catch(() => null), new Promise((r) => setTimeout(r, 1500))]);
+
 export function createOsmd(el: HTMLElement): OpenSheetMusicDisplay {
   const o = new OpenSheetMusicDisplay(el, {
     autoResize: false, backend: 'svg', drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawCredits: false,
@@ -17,7 +20,7 @@ export function createOsmd(el: HTMLElement): OpenSheetMusicDisplay {
     // Gộp ô nghỉ sẽ làm mất ánh xạ ô nhạc → vị trí vẽ và làm người tập khó đếm.
     autoGenerateMultipleRestMeasuresFromRestMeasures: false,
   });
-  Object.assign(o.EngravingRules, { PageTopMargin: 1.5, PageBottomMargin: 2, PageLeftMargin: 3, PageRightMargin: 3 });
+  Object.assign(o.EngravingRules, { DefaultFontFamily: 'Lora, Georgia, "Times New Roman", serif', PageTopMargin: 1.5, PageBottomMargin: 2, PageLeftMargin: 3, PageRightMargin: 3 });
   return o;
 }
 

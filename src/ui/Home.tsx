@@ -3,7 +3,7 @@ import { APP_NAME, VERSION } from '../config';
 import { applyUpdate, install, offline, refreshApp, retryOffline } from '../pwa/offline';
 import kuvko from './brand/kuvko-logo-horizontal-currentcolor.svg?raw';
 import type { LastSong } from './storage';
-import { Icon, PlayIcon } from './icons';
+import { Icon, NoteGlyph, PlayIcon } from './icons';
 import { Sheet } from './kit';
 import { Library, type LibraryProps } from './Library';
 
@@ -38,7 +38,7 @@ export function Home({ last, onTry, onResume, onHelp, onStage, lib }: { last: La
     </header>
     <div className="hero"><h1>{APP_NAME}</h1><p>Nghe mẫu, bắt nhịp, xướng âm và tập từng đoạn cùng bản nhạc.</p>
       <div className="starts">
-        {last && <button type="button" className="start main" onClick={onResume}><i className="disc"><PlayIcon on={false} /></i><span><b>Tập tiếp</b><small>{last.title}, <span className="nw">{last.range}</span>, <span className="nw">{last.bpm}</span></small></span></button>}
+        {last && <button type="button" className="start main" onClick={onResume}><i className="disc"><PlayIcon on={false} /></i><span><b>Tập tiếp</b><small>{last.title}, <span className="nw">{last.range}</span>, <span className="nw"><NoteGlyph unit={last.bpm.split(' ')[0]!} /> {last.bpm.split(' ').pop()}</span></small></span></button>}
         <button type="button" className={last ? 'start' : 'start main'} onClick={onTry}><i className="disc">{last ? <Icon n="ear" /> : <PlayIcon on={false} />}</i><span><b>Tập thử ngay</b><small>{last ? 'Bài có sẵn, nghe mẫu rồi tự chơi' : 'Bài có sẵn: nghe mẫu một lượt rồi tới bạn chơi'}</small></span></button>
       </div>
       <UpdateBar onSave={() => undefined} />

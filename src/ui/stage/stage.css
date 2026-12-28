@@ -1,9 +1,9 @@
-@font-face{font-family:"Yeseva One";font-display:swap;src:url(./fonts/yeseva-one-vietnamese-400-normal.woff2) format("woff2");unicode-range:U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-301,U+303-304,U+306,U+308-309,U+31B,U+323,U+1EA0-1EF9}
-@font-face{font-family:"Yeseva One";font-display:swap;src:url(./fonts/yeseva-one-latin-400-normal.woff2) format("woff2");unicode-range:U+20-7E,U+A0-FF,U+2013-2014,U+2026}
-@font-face{font-family:"Be Vietnam Pro";font-weight:400 600;font-display:swap;src:url(./fonts/be-vietnam-pro-vietnamese-500-normal.woff2) format("woff2");unicode-range:U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-301,U+303-304,U+306,U+308-309,U+31B,U+323,U+1EA0-1EF9}
-@font-face{font-family:"Be Vietnam Pro";font-weight:400 600;font-display:swap;src:url(./fonts/be-vietnam-pro-latin-500-normal.woff2) format("woff2");unicode-range:U+20-7E,U+A0-FF,U+2013-2014,U+2018-201E,U+2026,U+2212}
-@font-face{font-family:"Be Vietnam Pro";font-weight:700 900;font-display:swap;src:url(./fonts/be-vietnam-pro-vietnamese-700-normal.woff2) format("woff2");unicode-range:U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-301,U+303-304,U+306,U+308-309,U+31B,U+323,U+1EA0-1EF9}
-@font-face{font-family:"Be Vietnam Pro";font-weight:700 900;font-display:swap;src:url(./fonts/be-vietnam-pro-latin-700-normal.woff2) format("woff2");unicode-range:U+20-7E,U+A0-FF,U+2013-2014,U+2018-201E,U+2026,U+2212}
+@font-face{font-family:"Lora";font-weight:400 700;font-display:swap;src:url(./fonts/lora-vietnamese-wght-normal.woff2) format("woff2");unicode-range:U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-301,U+303-304,U+306,U+308-309,U+31B,U+323,U+1EA0-1EF9}
+@font-face{font-family:"Lora";font-weight:400 700;font-display:swap;src:url(./fonts/lora-latin-wght-normal.woff2) format("woff2");unicode-range:U+20-7E,U+A0-FF,U+2013-2014,U+2018-201E,U+2026,U+2212}
+@font-face{font-family:"Be Vietnam Pro";font-weight:400 500;font-display:swap;src:url(./fonts/be-vietnam-pro-vietnamese-400-normal.woff2) format("woff2");unicode-range:U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-301,U+303-304,U+306,U+308-309,U+31B,U+323,U+1EA0-1EF9}
+@font-face{font-family:"Be Vietnam Pro";font-weight:400 500;font-display:swap;src:url(./fonts/be-vietnam-pro-latin-400-normal.woff2) format("woff2");unicode-range:U+20-7E,U+A0-FF,U+2013-2014,U+2018-201E,U+2026,U+2212}
+@font-face{font-family:"Be Vietnam Pro";font-weight:600 900;font-display:swap;src:url(./fonts/be-vietnam-pro-vietnamese-600-normal.woff2) format("woff2");unicode-range:U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-301,U+303-304,U+306,U+308-309,U+31B,U+323,U+1EA0-1EF9}
+@font-face{font-family:"Be Vietnam Pro";font-weight:600 900;font-display:swap;src:url(./fonts/be-vietnam-pro-latin-600-normal.woff2) format("woff2");unicode-range:U+20-7E,U+A0-FF,U+2013-2014,U+2018-201E,U+2026,U+2212}
 
 /* Bảng màu từng sân khấu. ink: nền bảng và ngăn kéo; ink2: nút; gold: màu nhấn; on: chữ trên màu nhấn */
 :root,[data-stage=nhung]{--ink:#26070e;--ink2:#430f1b;--line:#7d3e4c;--soft:#d9b3ab;--fg:#fff4ee;--gold:#f3cb94;--on:#3a0714;--paper:#fffaf5;--wall:radial-gradient(75% 85% at 50% 42%,#8a4a4c,#3a0d18 70%,#26060f);--lamp:#6b2c30;--ring:#b97263;--lit:#fff1cf;--glow:255,214,150;--ok:#a9e6b9;--warn:#ffd0a6}
@@ -12,7 +12,11 @@
 [data-stage=trang]{--ink:#081823;--ink2:#17384f;--line:#4a7890;--soft:#a9c6d3;--fg:#f2fafd;--gold:#ffe08a;--on:#2a2200;--paper:#fdfdf8;--wall:linear-gradient(#071827,#12405a 60%,#2b6b7c);--lamp:#1c4359;--ring:#6fa0b5;--lit:#fff6cf;--glow:255,228,140;--ok:#a3e4c4;--warn:#ffd0a6}
 [data-stage=denlong]{--ink:#2a0f09;--ink2:#5a2415;--line:#a8623c;--soft:#dfb999;--fg:#fff5e8;--gold:#ffb84d;--on:#3a1400;--paper:#fffbf2;--wall:linear-gradient(#3a1b35,#7c3532 45%,#c4603a 72%,#7a3a2c);--lamp:#7c2417;--ring:#e59a55;--lit:#ffe6a3;--glow:255,150,70;--ok:#b4e6ae;--warn:#ffe0a6}
 [data-stage=roinuoc]{--ink:#072421;--ink2:#144a45;--line:#4b8d82;--soft:#a7cec3;--fg:#f2fffa;--gold:#ffd161;--on:#3a1c00;--paper:#fffdf6;--wall:linear-gradient(#0d3b36,#14574f);--lamp:#8f2015;--ring:#f0b73c;--lit:#ffe9a8;--glow:255,209,97;--ok:#a9ecc0;--warn:#ffd8a6}
-:root{--serif:"Yeseva One",Georgia,"Times New Roman",serif}
+:root{
+  /* Thang chữ: một cỡ cho mỗi vai trò. Chữ có chân (Lora) chỉ dùng cho tên nốt, số lớn và tên app. */
+  --t-xs:.78rem;--t-sm:.875rem;--t-md:.9375rem;--t-base:1rem;--t-lg:1.125rem;--t-xl:1.3125rem;
+  --d-xs:1.5rem;--d-sm:2rem;--d-md:2.5rem;--d-lg:3.5rem;
+  --serif:"Lora",Georgia,"Times New Roman",serif}
 .app[data-stage=nhahat],.scan[data-stage=nhahat]{color-scheme:light}
 
 /* Phông nền. Mọi kích thước tính theo khung chứa nên ảnh thu nhỏ dùng chung tranh. */
@@ -76,7 +80,7 @@
 .thumb .stage *{animation-play-state:paused!important}.stages button:is(:hover,:focus-visible,[aria-pressed=true]) .thumb .stage *{animation-play-state:running!important}
 .thumb .hang{width:6cqw}.thumb .pendant{scale:.4}.thumb .bulbs i{scale:.5}.thumb .mote{scale:.5}.thumb .drape,.thumb .neon{filter:none}
 .leaf{position:absolute;left:18%;right:18%;top:26%;bottom:30%;border-radius:2px;background:repeating-linear-gradient(transparent 0 12%,#8a8078 12% 14%,transparent 14% 20%) center/88% 70% no-repeat,var(--paper);box-shadow:0 3px 8px rgba(0,0,0,.4)}
-.cap{display:block;padding:10px 13px 13px}.cap b,.cap small{display:block}.cap small{margin-top:2px;color:var(--soft);line-height:1.35;font-size:.8rem}
+.cap{display:block;padding:10px 13px 13px}.cap b,.cap small{display:block}.cap small{margin-top:2px;color:var(--soft);line-height:1.35;font-size:var(--t-xs)}
 
 @keyframes sway{from{transform:skewX(-.7deg) scaleX(1)}to{transform:skewX(.8deg) scaleX(1.05)}}
 @keyframes breathe{from{transform:scaleX(1)}to{transform:scaleX(1.025) skewX(.3deg)}}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import type { Score } from '../model/types';
-import { createOsmd, readLayout, type Layout } from './scoreLayout';
+import { createOsmd, scoreFont, readLayout, type Layout } from './scoreLayout';
 
 interface Props {
   score: Score; from: number; to: number; pickFirst: number | null; soloPart: number | null; zoom: number;
@@ -28,7 +28,7 @@ export function ScoreView({ score, from, to, pickFirst, soloPart, zoom, onLayout
     void (async () => {
       try {
         const o = (osmd.current ??= createOsmd(host.current!));
-        if (loaded.current !== score) { onLayout(null, scroller.current!); await o.load(score.xml); loaded.current = score; }
+        if (loaded.current !== score) { onLayout(null, scroller.current!); await scoreFont(); if (dead) return; await o.load(score.xml); loaded.current = score; }
         if (dead) return;
         o.Sheet.Instruments.forEach((ins, i) => { ins.Visible = soloPart === null || soloPart === i; });
         o.zoom = zoom * Math.min(1.3, Math.max(0.72, size.w / 900));

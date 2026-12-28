@@ -9,7 +9,7 @@ import type { ScanInfo, ScanMeasure } from '../../importer/omr';
 import { parseScore } from '../../importer/parseScore';
 import type { Score } from '../../model/types';
 import { Session } from '../../playback/session';
-import { createOsmd, readLayout, type Layout } from '../scoreLayout';
+import { createOsmd, scoreFont, readLayout, type Layout } from '../scoreLayout';
 import type { FinalPage } from './pages';
 import { Icon } from '../icons';
 import { missingOf } from './notice';
@@ -181,7 +181,7 @@ function Engraved({ score, a, b, cur, sel, doubts, ok, onPick, onNote }: { score
     void (async () => {
       try {
         const o = (osmd.current ??= createOsmd(host.current!));
-        if (loaded.current !== score) { await o.load(score.xml); loaded.current = score; } if (dead) return;
+        if (loaded.current !== score) { await scoreFont(); if (dead) return; await o.load(score.xml); loaded.current = score; } if (dead) return;
         // Đặt thẳng theo thứ tự ô: tùy chọn theo số ô của OSMD lệch một ô khi bài có ô lấy đà
         Object.assign(o.EngravingRules, { MinMeasureToDrawIndex: a, MinMeasureToDrawNumber: 0, MaxMeasureToDrawIndex: b, MaxMeasureToDrawNumber: Number.MAX_VALUE }); o.zoom = Math.min(1.1, Math.max(0.62, w / 900)); o.render();
         setSt({ score, l: readLayout(o, score, host.current!) }); setErr('');
