@@ -5,7 +5,7 @@
 import { createServer } from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -87,11 +87,14 @@ function next() {
   const exe = findAudiveris();
   if (!exe) { job.state = 'failed'; job.error = 'Không tìm thấy Audiveris.'; next(); return; }
   running = job; job.state = 'running';
-  const p = job.proc = spawn(exe, ['-batch', '-export', '-output', job.out, '--', job.input], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' });
+  // Dòng nhạc lùi đầu dòng không có nghĩa là sang bài khác, nên tắt cách cắt bài theo lề
+  const p = job.proc = spawn(exe, ['-batch', '-export', '-constant', 'org.audiveris.omr.sheet.ProcessingSwitches.indentations=false', '-output', job.out, '--', job.input], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' });
   const timer = setTimeout(() => { job.error = 'Nhận dạng quá lâu nên đã dừng.'; kill(job); }, TIMEOUT);
   let ended = false;
-  const done = (why) => {
-    if (ended) return; ended = true; clearTimeout(timer); running = null; job.proc = null;
+  const done = async (why) => {
+    if (ended) return; ended = true; job.proc = null;
+    if (!why && job.state === 'running' && !job.error) await exportAround(job, exe);
+    clearTimeout(timer); running = null; job.proc = null;
     if (job.state === 'cancelled') { rmSync(job.dir, { recursive: true, force: true }); jobs.delete(job.id); }
     else {
       job.files = walk(job.out).filter((f) => /\.(mxl|omr)$/i.test(f));
@@ -101,7 +104,24 @@ function next() {
     }
     next();
   };
-  p.on('error', (e) => done(e.message)); p.on('exit', () => done());
+  p.on('error', (e) => void done(e.message)); p.on('exit', () => void done());
+}
+/**
+ * Có trang bìa hoặc trang trống thì Audiveris đọc xong các trang khác nhưng không chịu xuất MusicXML.
+ * Xuất lại từng cụm trang liền nhau, mỗi cụm một thư mục vì Audiveris đặt trùng tên các phần.
+ */
+async function exportAround(job, exe) {
+  const files = walk(job.out), omr = files.find((f) => /\.omr$/i.test(f)); if (!omr || files.some((f) => /\.mxl$/i.test(f))) return;
+  const bad = new Set([...readLog(job).matchAll(/Sheet \S*#(\d+) flagged as invalid/g)].map((m) => Number(m[1]))), runs = [];
+  for (let n = 1; n <= job.pages; n++) if (!bad.has(n)) { if (n > 1 && !bad.has(n - 1)) runs.at(-1).push(n); else runs.push([n]); }
+  if (!bad.size) return;
+  for (const [k, run] of runs.entries()) {
+    if (job.state !== 'running' || job.error) return;
+    const dir = join(job.dir, `cum-${k}`), to = join(job.out, `phan-${String(k + 1).padStart(3, '0')}`), src = join(dir, 'ban-nhac.omr');
+    mkdirSync(dir); mkdirSync(to); copyFileSync(omr, src);
+    await new Promise((ok) => { const q = job.proc = spawn(exe, ['-batch', '-export', '-output', dir, '-sheets', ...run.map(String), '--', src], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' }); q.on('error', ok); q.on('exit', ok); });
+    walk(dir).filter((f) => /\.mxl$/i.test(f)).forEach((f, i) => copyFileSync(f, join(to, `phan-${String(k + 1).padStart(3, '0')}-${i + 1}.mxl`)));
+  }
 }
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
 function readLog(job) { try { return walk(job.out).filter((f) => f.endsWith('.log')).map((f) => readFileSync(f, 'utf8')).join('\n'); } catch { return ''; } }

@@ -2,7 +2,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { parseXml } from './loadFile';
 
 /** Ô nhạc trên ảnh gốc, tọa độ điểm ảnh của trang. */
-export interface ScanMeasure { id: number; page: number; system: number; x: number; y: number; w: number; h: number; doubt: string | null }
+export interface ScanMeasure { id: number; page: number; system: number; x: number; y: number; w: number; h: number; doubt: string | null; /** Audiveris không biết số chỉ nhịp của ô */ noTime?: boolean }
 export interface ScanSystem { page: number; x: number; y: number; w: number; h: number }
 export interface ScanInfo {
   /** Theo thứ tự ô trong tệp MusicXML của từng chương */
@@ -52,7 +52,7 @@ export function parseOmr(bytes: Uint8Array): ScanInfo {
         }
         if (!(y1 > y0)) continue;
         const si = systems.push({ page, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }) - 1;
-        for (const s of all(sy, 'stack')) list.push({ id: base + at(s, 'id'), page, system: si, x: at(s, 'left'), y: y0, w: at(s, 'right') - at(s, 'left'), h: y1 - y0, doubt: doubtOf(s) });
+        for (const s of all(sy, 'stack')) list.push({ id: base + at(s, 'id'), page, system: si, x: at(s, 'left'), y: y0, w: at(s, 'right') - at(s, 'left'), h: y1 - y0, doubt: doubtOf(s), noTime: !!ratio(s.getAttribute('duration')) && !s.hasAttribute('expected') });
       }
       if (list.length) byPage.set(`${no}/${pg.getAttribute('id')}`, list);
     }
