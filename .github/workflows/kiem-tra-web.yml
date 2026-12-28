@@ -1,0 +1,27 @@
+# Mở trang công khai bằng trình duyệt sạch trên máy của GitHub. Chỉ chạy khi bấm tay, không phát hành gì.
+name: Kiểm tra trang công khai
+on:
+  workflow_dispatch:
+    inputs:
+      url: { description: Địa chỉ, default: 'https://demkiano.demkiano.workers.dev' }
+      cho: { description: Số phút chờ chứng chỉ HTTPS, default: '10' }
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Tên miền và chứng chỉ
+        env: { U: '${{ inputs.url }}' }
+        run: |
+          h="${U#https://}"; h="${h%%/*}"; getent ahosts "$h" | head -4
+          timeout 20 openssl s_client -connect "$h:443" -servername "$h" </dev/null 2>&1 | grep -E "subject=|issuer=|alert|Protocol|Verif" || true
+      - name: Kiểm tra bằng Chrome
+        env: { U: '${{ inputs.url }}', CHO: '${{ inputs.cho }}' }
+        run: node tests/web/kiem-tra.mjs "$U" "$CHO"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: anh, path: test-results, if-no-files-found: ignore }

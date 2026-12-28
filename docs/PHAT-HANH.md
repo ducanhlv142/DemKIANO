@@ -1,5 +1,7 @@
 # Đưa DemKIANO lên địa chỉ công khai
 
+Địa chỉ đang dùng: <https://demkiano.demkiano.workers.dev> (phát hành lần đầu 28/12/2026).
+
 DemKIANO chỉ gồm tệp tĩnh nên dùng Cloudflare Workers Static Assets. Theo [tài liệu của Cloudflare](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), lượt tải tệp tĩnh được miễn phí và không giới hạn số lượt. Không cần tên miền hay thẻ thanh toán. Không có tự phát hành khi đẩy mã lên GitHub.
 
 ## Cách ngắn nhất (Windows)
@@ -8,6 +10,7 @@ DemKIANO chỉ gồm tệp tĩnh nên dùng Cloudflare Workers Static Assets. Th
 2. Bấm đúp `Phat-hanh.bat`. Lần đầu, cửa sổ hiện một mã ngắn và trình duyệt mở trang của Cloudflare. Đăng nhập nếu được hỏi, so mã trên trang với mã trong cửa sổ, giống nhau thì đồng ý. Mã chỉ dùng được vài phút; quá giờ thì bấm đúp lại tệp.
 3. Nếu tài khoản chưa có tên miền con `workers.dev`, cửa sổ sẽ hỏi; gõ một tên ngắn. Tên này nằm trong địa chỉ công khai, đừng dùng thông tin riêng.
 4. Địa chỉ `https://demkiano.<tên-của-bạn>.workers.dev` hiện ở cuối. Các lần sau giữ nguyên địa chỉ.
+5. Ngay sau lần đầu, trình duyệt có thể báo `ERR_SSL_VERSION_OR_CIPHER_MISMATCH` vì Cloudflare còn đang cấp chứng chỉ cho tên miền con mới. Chờ vài phút rồi tải lại; không cần phát hành lại.
 
 Trang báo "Wrangler login failed" với dòng "No CSRF value available" là lỗi của cách đăng nhập cũ. Lấy bản `DemKIANO.bat` mới rồi bấm lại; nếu vẫn lỗi, đăng nhập sẵn ở <https://dash.cloudflare.com> trong cùng trình duyệt.
 
@@ -25,12 +28,14 @@ npx wrangler@4.177.0 deploy
 ## Kiểm tra sau khi phát hành
 
 ```powershell
-$u = "https://demkiano.<tên-của-bạn>.workers.dev"
+$u = "https://demkiano.demkiano.workers.dev"
 curl.exe -sI "$u/"                      # 200, text/html, max-age=0, must-revalidate
 curl.exe -sI "$u/sw.js"                 # 200, text/javascript, max-age=0
 curl.exe -sI "$u/manifest.webmanifest"  # 200, application/manifest+json
 curl.exe -sI "$u/khong-co.js"           # 404, không được là 200
 ```
+
+Hoặc vào tab Actions trên GitHub, chạy **Kiểm tra trang công khai**: Chrome sạch mở trang, phát tiếng, mở một tệp MusicXML và thử lại khi mất mạng.
 
 Rồi mở bằng cửa sổ ẩn danh: bấm **Tập thử ngay**, nghe được tiếng; chờ dòng "Sẵn sàng tập ngoại tuyến"; ngắt mạng, mở lại trang và tập được.
 
