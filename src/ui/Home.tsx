@@ -61,6 +61,7 @@ export function Help({ onClose }: { onClose(): void }) {
     <h3>Khi app chạy lạ</h3>
     <button type="button" className="wide ghost" onClick={() => void refreshApp().then((m) => { if (m) setMsg(m); })}>Làm mới bộ ứng dụng (giữ bài đã lưu)</button>
     {msg && <p role="alert">{msg}</p>}
+    <p className="hint">Đọc ảnh và PDF trong trình duyệt: Uses homr (<a href="https://github.com/liebharc/homr" target="_blank" rel="noreferrer">https://github.com/liebharc/homr</a>), licensed under AGPL-3.0, qua bản chuyển <a href="https://github.com/claudiamatosa/homr-web" target="_blank" rel="noreferrer">homr-web</a>. Mô hình: homr model weights by the homr contributors, CC BY-SA 4.0.</p>
     <p className="hint">Phiên bản {VERSION}</p>
   </aside>;
 }

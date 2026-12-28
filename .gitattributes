@@ -3,3 +3,4 @@
 *.bin binary
 *.wav binary
 *.png binary
+vendor/** -text linguist-vendored

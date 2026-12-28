@@ -1,0 +1,10 @@
+export declare const MAX_SEQ_LEN = 608;
+export declare const PAD_TOKEN = 0;
+export declare const BOS_TOKEN = 1;
+export declare const EOS_TOKEN = 2;
+export declare const NONOTE_TOKEN = 0;
+export declare const DECODER_DIM = 512;
+export declare const DECODER_DEPTH = 8;
+export declare const DECODER_HEADS = 8;
+export declare const MAX_HEIGHT = 256;
+export declare const MAX_WIDTH = 1280;

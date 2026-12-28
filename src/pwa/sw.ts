@@ -14,10 +14,10 @@ addPlugins([{
 precacheAndRoute(LIST, { ignoreURLParametersMatching: [/.*/], directoryIndex: 'index.html', cleanURLs: false });
 cleanupOutdatedCaches();
 
-// Giọng tùy chọn: tải khi được chọn rồi giữ lại. Tên tệp có mã nội dung nên không bao giờ cũ.
+// Giọng tùy chọn và phần đọc ảnh: tải khi được chọn rồi giữ lại. Tên tệp có mã nội dung nên không bao giờ cũ.
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== self.location.origin || !/\/giong\/[^/]+\.bin$/.test(u.pathname) || getCacheKeyForURL(u.href)) return;
+  if (e.request.method !== 'GET' || u.origin !== self.location.origin || !/\/(giong\/[^/]+\.bin|assets\/(ScanFlow|pdf|worker|opencv|ort)[^/]*)$/.test(u.pathname) || getCacheKeyForURL(u.href)) return;
   e.respondWith((async () => {
     const c = await caches.open(VOICES), hit = await c.match(e.request); if (hit) return hit;
     const r = await fetch(e.request);

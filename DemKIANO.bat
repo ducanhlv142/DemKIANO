@@ -57,7 +57,7 @@ function TatBanCu {
 }
 # Dấu của mã nguồn: đổi một tệp là dấu đổi, kể cả khi lấy bản mới bằng git pull hay tự sửa mã.
 function VanTay($app) {
-  $ds = @('src', 'public', 'omr', 'scripts' | Where-Object { Test-Path "$app\$_" } | ForEach-Object { Get-ChildItem -Recurse -File -LiteralPath "$app\$_" })
+  $ds = @('src', 'public', 'omr', 'scripts', 'vendor' | Where-Object { Test-Path "$app\$_" } | ForEach-Object { Get-ChildItem -Recurse -File -LiteralPath "$app\$_" })
   $ds += @('index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts' | Where-Object { Test-Path "$app\$_" } | ForEach-Object { Get-Item -LiteralPath "$app\$_" })
   $goc = (Get-Item -LiteralPath $app).FullName.TrimEnd('\').Length
   $dong = $ds | Where-Object { $_.FullName -notmatch '\\public\\pdfjs\\' } | ForEach-Object { $_.FullName.Substring($goc) + ' ' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } | Sort-Object
@@ -136,6 +136,9 @@ function PhatHanh {
   # Phat-hanh.bat gọi vào đây. Đăng nhập diễn ra trên trang của Cloudflare trong trình duyệt; app không thấy và không lưu mật khẩu.
   $env:Path = "$(TimNode);$env:Path"; $env:WRANGLER_SEND_METRICS = 'false'
   $app = LayApp; Set-Location -LiteralPath $app
+  # Bộ đọc ảnh và PDF ngay trong trình duyệt, khoảng 175 MB, chỉ tải lần đầu
+  $env:DEMKIANO_MO_HINH = Join-Path $kho 'mo-hinh'; & node.exe "$app\scripts\lay-mo-hinh.mjs" "$app\dist"
+  if ($LASTEXITCODE -ne 0) { throw 'Chưa lấy được bộ đọc bản nhạc.' }
   $wr = 'npx.cmd --yes wrangler@4.177.0'; $env:WRANGLER_HIDE_BANNER = 'true'
   Bao 'Đang chuẩn bị công cụ của Cloudflare...'
   cmd /c "$wr whoami --json >nul 2>&1"

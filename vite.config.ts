@@ -25,8 +25,8 @@ const pwa = () => VitePWA({
   },
   injectManifest: {
     globPatterns: ['index.html', 'assets/*.{js,css,woff2}', 'giong/{nu,nam,dem,dem_nam}-*.bin', 'brand/*.{png,svg,ico}'],
-    // Đọc ảnh cần dịch vụ trên máy tính nên không nằm trong bộ ngoại tuyến
-    globIgnores: ['assets/ScanFlow-*', 'assets/pdf*'],
+    // Phần đọc ảnh nặng nên không nằm trong bộ ngoại tuyến; sw.ts giữ lại khi được dùng tới
+    globIgnores: ['assets/ScanFlow-*', 'assets/pdf*', 'assets/worker-*', 'assets/opencv-*', 'assets/ort*'],
     maximumFileSizeToCacheInBytes: 5_000_000, dontCacheBustURLsMatching: /(assets|giong)\//,
   },
 });
@@ -36,6 +36,9 @@ export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: mode === 'single' ? false : 'public',
   define: { __BAN_DUNG__: JSON.stringify(build()) },
+  // Bản WebGPU của onnxruntime nặng 28 MB, quá cỡ Cloudflare nhận; app chỉ dùng bản WebAssembly
+  resolve: { alias: { 'onnxruntime-web/webgpu': 'onnxruntime-web/wasm' } },
+  worker: { format: 'es' },
   plugins: mode === 'single' ? [react(), bare, viteSingleFile()] : [react(), pwa()],
   build: mode === 'single' ? { outDir: 'dist-single', assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 20_000 }
     : { outDir: 'dist', chunkSizeWarningLimit: 3000, rolldownOptions: { output: { assetFileNames: (a) => (a.names[0]?.endsWith('.bin') ? 'giong/[name]-[hash][extname]' : 'assets/[name]-[hash][extname]') } } },

@@ -3,8 +3,8 @@ import { skewOf } from '../../importer/omr';
 
 export interface ScanPage { id: number; name: string; blob: Blob; w: number; h: number; quarter: 0 | 1 | 2 | 3; tilt: number; crop: { l: number; t: number; r: number; b: number } }
 export interface FinalPage { blob: Blob; url: string; w: number; h: number }
-/** Audiveris từ chối ảnh trên 20 triệu điểm ảnh. */
-const MAX_PIXELS = 18_000_000, MAX_PAGES = 40;
+/** Audiveris từ chối ảnh trên 20 triệu điểm ảnh; Safari trên iPhone không vẽ được khung quá 16,7 triệu. */
+const MAX_PIXELS = 16_000_000, MAX_PAGES = 40;
 let nextId = 1;
 export const FULL = { l: 0, t: 0, r: 1, b: 1 };
 

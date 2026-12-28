@@ -9,6 +9,7 @@ import { expandOrder } from '../../src/playback/performance';
 import { mergeParts } from '../../src/importer/merge';
 import { matchMeasures, missedStaves, parseOmr, skewOf, type ScanMeasure } from '../../src/importer/omr';
 import { parseScore } from '../../src/importer/parseScore';
+import { linesToInfo } from '../../src/ui/scan/browser';
 import { note, sample, sampleXml, wrap } from './helpers';
 
 const bytes = (n: string) => new Uint8Array(readFileSync(`tests/fixtures/omr/${n}`));
@@ -163,4 +164,16 @@ describe('ô kết thay đổi', () => {
   it('đoạn tập nằm giữa chừng thì chơi thẳng, không lặp vô hạn', () => { expect(order(song, 2, 4)).toEqual([2, 3, 4]); expect(order(song, 3, 3)).toEqual([3]); expect(order(song, 5, 6)).toEqual([5, 6]); expect(order(song, 1, 4)).toEqual([1, 2, 3, 4]); });
   it('máy sót số 2, sót vạch đóng và dấu nhắc lại vẫn hiểu', () => expect(order([N, `${start('1')}${N}`, `${start('')}${N}`, N])).toEqual([0, 1, 0, 2, 3]));
   it('kết 1, 2 rồi kết 3', () => expect(order([N, `${start('1, 2')}${N}${stop('1, 2', 'r')}`, `${start('3')}${N}${stop('3')}`])).toEqual([0, 1, 0, 1, 0, 2]));
+});
+describe('kết quả đọc trong trình duyệt', () => {
+  const line = (measure: number, top: number) => ({ measure, top, bottom: top + 0.1, left: 0.1, right: 0.9 });
+  it('ghép ô với dòng nhạc qua nhiều trang, trang không có nhạc thì báo', () => {
+    const { info, map } = linesToInfo({ layout: [{ file: 1, page: 1, text: [], lines: [line(0, 0.1), line(3, 0.5)] }, { file: 3, page: 1, text: [], lines: [line(5, 0.2)] }] }, [{ w: 1000, h: 2000 }, { w: 1000, h: 2000 }, { w: 500, h: 800 }], 7);
+    expect(map.map((m) => m?.system)).toEqual([0, 0, 0, 1, 1, 2, 2]); expect(info.pagesRead).toEqual([0, 2]);
+    expect(map[3]).toMatchObject({ page: 0, x: 100, y: 1000, w: 800, doubt: null }); expect(map[6]).toMatchObject({ page: 2, x: 50, y: 160 });
+  });
+  it('số ô lệch với dòng nhạc thì không vượt quá số ô có thật', () => {
+    const { map } = linesToInfo({ layout: [{ file: 1, page: 1, text: [], lines: [line(1, 0.1), line(9, 0.5)] }] }, [{ w: 10, h: 10 }], 3);
+    expect(map).toHaveLength(3); expect(map[0]).toBeNull(); expect(map[2]?.system).toBe(0);
+  });
 });

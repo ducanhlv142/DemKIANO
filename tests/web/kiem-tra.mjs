@@ -1,8 +1,9 @@
 // Kiểm tra trang công khai bằng hồ sơ trình duyệt mới tinh: node tests/web/kiem-tra.mjs https://... [số phút chờ chứng chỉ]
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { jpegsToPdf } from '../../omr/server.mjs';
 const U = process.argv[2].replace(/\/?$/, '/'), WAIT = Number(process.argv[3] ?? 0) * 60_000, ok = (t) => console.log(`Đạt: ${t}`);
 const must = (c, t) => { if (!c) throw new Error(`Hỏng: ${t}`); ok(t); };
 mkdirSync('test-results', { recursive: true });
@@ -26,7 +27,7 @@ const dir = mkdtempSync(join(tmpdir(), 'demkiano-web-'));
 const open = async (offline) => {
   const c = await chromium.launchPersistentContext(dir, { channel: process.env.CHROME_PATH ? undefined : 'chrome', executablePath: process.env.CHROME_PATH || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
   await c.addInitScript(() => { const k = AudioNode.prototype.connect; AudioNode.prototype.connect = function (...x) { if (x[0] === this.context.destination) { window.an = this.context.createAnalyser(); window.an.fftSize = 32768; k.call(this, window.an); } return k.apply(this, x); }; });
-  if (offline) await c.setOffline(true); const p = c.pages()[0] ?? (await c.newPage()); p.on('pageerror', (e) => errs.push(e.message)); p.on('response', (r) => { if (r.status() >= 400) errs.push(`${r.status()} ${r.url()}`); });
+  if (offline) await c.setOffline(true); const p = c.pages()[0] ?? (await c.newPage()); p.on('pageerror', (e) => errs.push(e.message)); p.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('/api/omr/status')) errs.push(`${r.status()} ${r.url()}`); });
   p.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(U)) errs.push(`gọi ra ngoài: ${r.url()}`); }); return { c, p };
 };
 const errs = [], level = (p) => p.evaluate(() => { if (!window.an) return 0; const x = new Float32Array(window.an.fftSize); window.an.getFloatTimeDomainData(x); return Math.max(...x.map(Math.abs)); });
@@ -38,7 +39,16 @@ await p.screenshot({ path: 'test-results/trang-chinh.png' }); await tryNow(p); o
 await p.goto(`${U}#tap`); await p.reload(); await p.getByRole('button', { name: 'Bài nhạc' }).click();
 await p.locator('input[type=file]').first().setInputFiles('tests/fixtures/kiem-tra-nhip.mxl'); await expect(p.locator('svg').first()).toBeVisible();
 await p.getByRole('button', { name: 'Phát', exact: true }).click(); await loud(p); ok('mở tệp MusicXML riêng và phát được');
+// Đọc PDF ngay trong trình duyệt, chỉ khi bản phát hành có kèm mô hình
+const scan = async (p, text) => {
+  await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Mở ảnh hoặc PDF bản in' }).click();
+  await p.getByTestId('scanfile').setInputFiles({ name: 'thu.pdf', mimeType: 'application/pdf', buffer: jpegsToPdf([readFileSync('tests/fixtures/omr/tiet-tau-tong-hop.jpg')]) });
+  await expect(p.getByRole('button', { name: /^Nhận dạng/ })).toBeEnabled({ timeout: 30_000 }); const t = Date.now(); await p.getByRole('button', { name: /^Nhận dạng/ }).click();
+  await expect(p.getByTestId('scan-note').or(p.getByRole('alert'))).toBeVisible({ timeout: 400_000 }); await expect(p.getByTestId('scan-note')).toContainText('Đã đọc xong'); console.log(await p.getByTestId('scan-note').innerText());
+  await p.getByRole('button', { name: 'Phát', exact: true }).click(); await loud(p); await p.screenshot({ path: `test-results/doc-pdf${text ? '-mat-mang' : ''}.png` }); ok(`đọc PDF ngay trong trình duyệt${text} rồi phát được, ${Math.round((Date.now() - t) / 1000)} giây, cô lập: ${await p.evaluate(() => crossOriginIsolated)}`);
+};
+const hasScan = (await head('doc-nhac/danh-sach.json')).s === 200; if (hasScan) { await p.getByRole('button', { name: 'Tạm dừng' }).click(); await scan(p, ''); } else console.log('Bản này chưa kèm phần đọc ảnh và PDF');
 const fonts = await p.evaluate(async () => { await document.fonts.ready; return [...document.fonts].map((f) => `${f.family} ${f.status}`); }); console.log('Phông:', fonts); must(!fonts.some((f) => f.endsWith('error')), 'phông không lỗi');
 await c.close(); must(!errs.length, `không có lỗi trang, tệp thiếu hay kết nối ra ngoài ${errs.join('; ')}`);
-({ c, p } = await open(true)); await p.goto(U); await tryNow(p); ok('ngắt mạng, mở lại vẫn tập được, có tiếng'); await c.close();
+({ c, p } = await open(true)); await p.goto(U); await tryNow(p); ok('ngắt mạng, mở lại vẫn tập được, có tiếng'); if (hasScan) { await p.goto(`${U}#tap`); await p.reload(); await scan(p, ' khi mất mạng'); } await c.close();
 console.log(`Bản đang công khai: ${/\d+\.\d+\.\d+ \([0-9a-f]{7,}\)/.exec(a.x)?.[0] ?? 'không rõ mã'}`);

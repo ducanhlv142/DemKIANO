@@ -21,6 +21,7 @@ Không gửi mật khẩu hay token của Cloudflare cho ai, kể cả trong cha
 ```powershell
 npm ci
 npm run build
+node scripts/lay-mo-hinh.mjs dist   # bộ đọc ảnh và PDF, khoảng 175 MB
 npx wrangler@4.177.0 login --device
 npx wrangler@4.177.0 deploy
 ```
@@ -54,5 +55,6 @@ Gỡ hẳn trang: `npx wrangler@4.177.0 delete`.
 
 ## Tệp liên quan
 
+- `scripts/lay-mo-hinh.mjs`: lấy mô hình của homr, kiểm SHA-256, cắt nhỏ vào `dist/doc-nhac`. Bỏ bước này thì trang vẫn chạy nhưng không đọc được ảnh và PDF.
 - `wrangler.jsonc`: tên dự án, thư mục `dist`, tệp thiếu trả 404.
 - `public/_headers`: tệp có mã nội dung trong tên giữ lâu dài, trang và `sw.js` luôn hỏi lại; chặn kết nối ra máy chủ khác.
