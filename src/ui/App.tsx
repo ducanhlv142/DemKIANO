@@ -176,7 +176,7 @@ export function App() {
       const t = e.target as HTMLElement;
       if (e.key === 'Escape' && !t.closest('[data-keycap],.scan')) { setPicking(null); setPanel('none'); return; }
       // Thanh trượt chỉ cần phím mũi tên, nên phím cách vẫn là phát hoặc dừng
-      if (home || e.repeat || e.ctrlKey || e.metaKey || e.altKey || t.closest('input:not([type=range],[type=checkbox]),select,textarea,[data-keycap],.scan')) return;
+      if (home || e.repeat || e.ctrlKey || e.metaKey || e.altKey || t.closest('input:not([type=range]),select,textarea,[data-keycap],.scan')) return;
       const act = Object.entries(global.keys).find(([, code]) => code === e.code)?.[0];
       if (!act) return;
       e.preventDefault();

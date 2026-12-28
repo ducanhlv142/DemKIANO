@@ -169,3 +169,7 @@ test('điện thoại: kéo đầu bảng xuống thì bảng đóng', async ({ 
   await p.setViewportSize({ width: 390, height: 844 }); await p.goto('/#tap'); await p.getByTestId('tempo').click(); await p.waitForTimeout(400);
   const h = (await p.locator('.sheet header').boundingBox())!; await p.mouse.move(h.x + 60, h.y + 20); await p.mouse.down(); await p.mouse.move(h.x + 60, h.y + 180, { steps: 6 }); await p.mouse.up(); await expect(p.locator('.sheet')).toHaveCount(0);
 });
+test('phím cách trên công tắc đang chọn thì gạt công tắc, không phát nhạc', async ({ page: p }) => {
+  await p.goto('/#tap'); await p.getByTestId('mode').click(); const c = p.getByRole('switch', { name: 'Đếm lại trước mỗi lượt' }); await expect(c).toBeChecked();
+  await c.focus(); await p.keyboard.press('Space'); await expect(c).not.toBeChecked(); await expect(p.getByRole('button', { name: 'Phát', exact: true })).toBeVisible();
+});
