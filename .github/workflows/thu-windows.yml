@@ -35,7 +35,7 @@ jobs:
           Get-Content "$env:LOCALAPPDATA\DemKIANO\cai-dat.log", "$env:ProgramData\DemKIANO\cai-dat.log" -ErrorAction SilentlyContinue | Select-Object -Last 15
           if ($ma -ne 0) { exit 1 }
           # Bấm lần hai khi đang chạy: chỉ mở lại trang rồi thoát êm
-          $q = Start-Process "$env:HO_SO\Tải về\DemKIANO.bat" -PassThru; if (-not $q.WaitForExit(60000) -or $q.ExitCode -ne 0) { throw 'Lần hai không thoát êm' }
+          $q = Start-Process "$env:HO_SO\Tải về\DemKIANO.bat" -PassThru -RedirectStandardOutput ra2.txt; $null = $q.Handle; $het = $q.WaitForExit(60000); Get-Content ra2.txt -Encoding UTF8; if (-not $het -or $q.ExitCode -ne 0) { throw "Lần hai không thoát êm: $het, mã $($q.ExitCode)" }
           # Tắt rồi mở lại: phải dùng đồ đã cài, lên dưới một phút
           taskkill /pid $p.Id /t /f | Out-Null; Start-Sleep 3; $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"; $t = Get-Date
           $p = Start-Process "$env:HO_SO\Tải về\DemKIANO.bat" -PassThru; $env:Path = $day
