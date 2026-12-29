@@ -8,7 +8,6 @@ const p = await c.newPage(); p.setDefaultTimeout(20000); p.on('pageerror', (e) =
 const btn = (n, o = {}) => p.getByRole('button', { name: n, ...o }), T = (t) => p.getByTestId(t), h = (x) => p.locator(`[data-h=${x}]`), W = (ms) => p.waitForTimeout(ms);
 async function shot(name, marks = {}) { const m = {}; for (const [k, l] of Object.entries(marks)) { const r = await l.first().boundingBox(); if (!r) console.log('THIẾU', name, k); else m[k] = [r.x, r.y, r.width, r.height].map(Math.round); } await p.screenshot({ path: `hinh/${name}.jpg`, quality: 88, type: 'jpeg' }); out[name] = m; }
 const turn = (t) => p.waitForFunction((x) => document.querySelector('[data-h=turn]')?.textContent === x, t, { timeout: 60000, polling: 30 });
-const sheet = () => p.locator('.sheet').last();
 try {
   await p.goto(U); await p.evaluate(() => document.fonts.ready);
   if (which === 'tap') {
