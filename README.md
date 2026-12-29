@@ -39,7 +39,7 @@ Windows có thể hiện "Windows protected your PC" với tệp tải từ mạ
 ## Điều nên biết trước
 
 - App mới được thử trên Chrome máy tính, với màn hình điện thoại giả lập. Chưa thử trên iPhone, iPad, Android hay Safari thật.
-- Đọc ảnh cần khoảng 0,8 GB bộ nhớ đang trống (RAM, không phải ổ đĩa). Máy báo thiếu thì đóng bớt tab và app khác, rồi đọc từng trang một.
+- Đọc ảnh cần hơn 1 GB bộ nhớ đang trống (RAM, không phải ổ đĩa). Máy báo thiếu thì đóng bớt tab và app khác, rồi đọc từng trang một.
 - Bản nhạc có D.C., D.S. hoặc Coda chưa chạy đúng thứ tự; app báo trước số ô.
 - Trình duyệt có thể tự dọn dữ liệu khi máy đầy, nên hãy giữ bản nhạc gốc.
 
