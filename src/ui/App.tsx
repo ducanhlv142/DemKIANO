@@ -24,7 +24,7 @@ import { VoiceLab } from './VoiceLab';
 import { Dock, type DockPanel } from './Dock';
 import { Icon } from './icons';
 import { Sheet } from './kit';
-import { Library, type LibraryProps } from './Library';
+import { Library, type LibraryProps } from './LibraryPanel';
 import { ModeSheet, RangeSheet, SoundSheet, TempoSheet } from './sheets/controls';
 import { Curtain, Stage } from './stage/Stage';
 import { StageGrid } from './stage/StagePicker';

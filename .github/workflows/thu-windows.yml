@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['DemKIANO.bat', 'Phat-hanh.bat', 'omr/**', 'tests/windows/**', '.github/workflows/thu-windows.yml']
+    paths: ['DemKIANO.bat', 'Phat-hanh.bat', 'src/**', 'scripts/**', 'vendor/**', 'package-lock.json', 'omr/**', 'tests/windows/**', '.github/workflows/thu-windows.yml']
 permissions:
   contents: read
 jobs:

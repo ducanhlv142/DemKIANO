@@ -5,7 +5,7 @@ import kuvko from './brand/kuvko-logo-horizontal-currentcolor.svg?raw';
 import type { LastSong } from './storage';
 import { Icon, NoteGlyph, PlayIcon } from './icons';
 import { Sheet } from './kit';
-import { Library, type LibraryProps } from './Library';
+import { Library, type LibraryProps } from './LibraryPanel';
 
 const mb = (n: number) => `${(n / 1e6).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`;
 export const useOffline = () => useSyncExternalStore(offline.subscribe, offline.get);
