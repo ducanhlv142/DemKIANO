@@ -5,7 +5,7 @@ import { readNumbers } from './numberRecognition.js';
 import { chain, undoCrop, undoResize } from './pointMapping.js';
 import { mean, pyInt, pyRound } from './python.js';
 import { dewarpStaffImage } from './staffDewarping.js';
-import { parseStaffTromr } from './staffParsingTromr.js';
+import { predictBest } from './staffParsingTromr.js';
 import { StaffRegions } from './staffRegions.js';
 import { layoutOf } from './systemRepair.js';
 import { EncodedSymbol, nonote, removeDuplicatedSymbols } from './transformer/vocabulary.js';
@@ -189,10 +189,9 @@ function symbolCenter(symbol) {
         return null;
     return [values[0], values[1]];
 }
-/** Reads one staff: its image, the transformer, the numbers, and where each symbol is in the input image. */
-export async function parseStaffImage(staff, page, regions, models, pageToInputImage = (p) => p) {
-    const prepared = prepareStaffImage(staff, page, regions);
-    let result = await parseStaffTromr(models.staff2score, prepared.staff, prepared.image);
+/** Reads one staff, once encoded: the decoder, the numbers, and where each symbol is in the input image. */
+async function readEncoded(prepared, context, models, pageToInputImage) {
+    let result = predictBest(await models.staff2score.decode(context), prepared.staff);
     result = await readNumbers(prepared.image, result, prepared.staff, models.numbers);
     for (const symbol of result) {
         const center = symbolCenter(symbol);
@@ -272,8 +271,16 @@ export async function parseStaffs(input, page, models, pageToInputImage = (p) =>
     const layout = layoutOf(staffs.find((row) => row.staffs.length === voices));
     const regions = new StaffRegions(staffs);
     const results = new Map();
+    // All staffs go through the encoder before any goes through the decoder, so that the two needn't be in memory
+    // together; what waits in between is 2.5 MB a staff.
+    const encoded = [];
     for (const { staffIndex, voice, staff } of order) {
-        const result = await parseStaffImage(staff, page, regions, models, pageToInputImage);
+        const prepared = prepareStaffImage(staff, page, regions);
+        encoded.push({ staffIndex, voice, prepared, context: await models.staff2score.encode(prepared.image) });
+    }
+    await models.unload?.('encoder');
+    for (const { staffIndex, voice, prepared, context } of encoded) {
+        const result = await readEncoded(prepared, context, models, pageToInputImage);
         if (result.length)
             results.set(`${staffIndex},${voice}`, result);
     }

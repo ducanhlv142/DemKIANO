@@ -10,13 +10,16 @@ export const FULL = { l: 0, t: 0, r: 1, b: 1 };
 
 const toBlob = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Trình duyệt không xuất được ảnh.'))), 'image/jpeg', 0.93));
 function canvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+/** Trả bộ nhớ của khung vẽ ngay; để Safari tự dọn thì mỗi trang giữ lại vài chục MB. */
+const drop = (...cs: HTMLCanvasElement[]) => { for (const c of cs) c.width = c.height = 0; };
 const grayPixels = (c: HTMLCanvasElement) => { const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(c.width * c.height); for (let i = 0; i < o.length; i++) o[i] = (d[i * 4]! * 77 + d[i * 4 + 1]! * 150 + d[i * 4 + 2]! * 29) >> 8; return o; };
 /** Tạo trang và tự chỉnh nghiêng: Audiveris bỏ mất nhiều ô khi dòng kẻ lệch từ khoảng 3 độ. */
 async function page(name: string, c: HTMLCanvasElement): Promise<ScanPage> {
   const k = Math.min(1, 1600 / Math.max(c.width, c.height)), s = canvas(c.width * k, c.height * k), g = s.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, s.width, s.height);
   const a = skewOf(grayPixels(s), s.width, s.height);
-  return { id: nextId++, name, blob: await toBlob(c), w: c.width, h: c.height, quarter: 0, tilt: Math.abs(a) < 0.3 ? 0 : a, crop: FULL };
+  const { width: w, height: h } = c, blob = await toBlob(c); drop(c, s);
+  return { id: nextId++, name, blob, w, h, quarter: 0, tilt: Math.abs(a) < 0.3 ? 0 : a, crop: FULL };
 }
 
 export async function readPages(file: File, onProgress: (t: string) => void): Promise<ScanPage[]> {
@@ -57,9 +60,9 @@ export async function drawRotated(p: ScanPage, limit = Infinity): Promise<HTMLCa
 export async function finalPage(p: ScanPage): Promise<FinalPage> {
   const full = await drawRotated(p), { l, t, r, b } = p.crop, w = (r - l) * full.width, h = (b - t) * full.height, k = Math.min(1, Math.sqrt(MAX_PIXELS / (w * h)));
   const c = canvas(w * k, h * k); c.getContext('2d')!.drawImage(full, l * full.width, t * full.height, w, h, 0, 0, c.width, c.height);
-  const blob = await toBlob(c); return { blob, url: URL.createObjectURL(blob), w: c.width, h: c.height };
+  const { width, height } = c, blob = await toBlob(c); drop(full, c); return { blob, url: URL.createObjectURL(blob), w: width, h: height };
 }
 export async function grayOf(p: FinalPage): Promise<Uint8Array> {
   const bmp = await createImageBitmap(p.blob), c = canvas(p.w, p.h), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(bmp, 0, 0); bmp.close();
-  return grayPixels(c);
+  const o = grayPixels(c); drop(c); return o;
 }

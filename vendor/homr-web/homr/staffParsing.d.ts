@@ -1,5 +1,6 @@
 import type { Image } from './image.ts';
 import type { MultiStaff, Staff } from './model.ts';
+import type { Models } from './models.ts';
 import { type NumberReader } from './numberRecognition.ts';
 import { type PointMapping } from './pointMapping.ts';
 import { StaffRegions } from './staffRegions.ts';
@@ -40,9 +41,8 @@ export declare function readingOrder(input: MultiStaff[]): {
 export interface ParsingModels {
     staff2score: Staff2Score;
     numbers: NumberReader;
+    unload?: Models['unload'];
 }
-/** Reads one staff: its image, the transformer, the numbers, and where each symbol is in the input image. */
-export declare function parseStaffImage(staff: Staff, page: Image, regions: StaffRegions, models: ParsingModels, pageToInputImage?: PointMapping): Promise<EncodedSymbol[]>;
 /** The clefs, keys or time signatures (by prefix) before the first note or rest, with the chords joining them. */
 export declare function leadingSigns(symbols: EncodedSymbol[], prefixes: readonly string[]): EncodedSymbol[];
 /** Rests for a hidden staff: one per measure of a shown staff, with the same bar lines, clefs, key and time. */

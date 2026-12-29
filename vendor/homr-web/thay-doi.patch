@@ -1,0 +1,592 @@
+diff --git a/src/homr/models.ts b/src/homr/models.ts
+index 4cb7f68..7787c87 100644
+--- a/src/homr/models.ts
++++ b/src/homr/models.ts
+@@ -20,6 +20,8 @@ export interface Models {
+   staffPieces: StaffRelationModel;
+   staff2score: Staff2Score;
+   numbers: NumberReader;
++  /** Lets go of models a page is done with, where they can be made again for the next page. */
++  unload?(...names: ModelName[]): Promise<void>;
+   /** Frees the sessions. */
+   release(): Promise<void>;
+ }
+@@ -39,6 +41,42 @@ export async function createModels(
+   return modelsFromSessions(sessions);
+ }
+ 
++/**
++ * Models whose sessions are made at their first run and can be let go in between, so that the big ones are never in
++ * memory together.
++ */
++export function lazyModels(create: (name: ModelName) => Promise<Session>): Models {
++  const made: Partial<Record<ModelName, Promise<Session>>> = {};
++  const unload = async (...names: ModelName[]) => {
++    for (const name of names) {
++      const session = made[name];
++      delete made[name];
++      await (await session)?.release();
++    }
++  };
++  const lazy = (name: ModelName): Session => {
++    let outputNames: readonly string[] = [];
++    let inputNames: readonly string[] = [];
++    return {
++      get inputNames() {
++        return inputNames;
++      },
++      get outputNames() {
++        return outputNames;
++      },
++      async run(feeds) {
++        made[name] ??= create(name);
++        const session = await made[name];
++        ({ inputNames, outputNames } = session);
++        return session.run(feeds);
++      },
++      release: () => unload(name),
++    };
++  };
++  const sessions = Object.fromEntries(MODEL_NAMES.map((name) => [name, lazy(name)])) as Record<ModelName, Session>;
++  return { ...modelsFromSessions(sessions), unload };
++}
++
+ /** The models from sessions already made, one for each name. */
+ export function modelsFromSessions(sessions: Record<ModelName, Session>): Models {
+   return {
+diff --git a/src/homr/processImage.ts b/src/homr/processImage.ts
+index ec095b6..aa094d0 100644
+--- a/src/homr/processImage.ts
++++ b/src/homr/processImage.ts
+@@ -46,6 +46,7 @@ async function predictionsOf(input: Image, models: Models, time: Timer): Promise
+   const preprocessed = applyClahe(image);
+   time('prepare');
+   const result = await extract(preprocessed, models.segmentation, { stepSize: 320 });
++  await models.unload?.('segmentation');
+   time('segmentation');
+   // homr resizes the page and its CLAHE image to the masks, which have the CLAHE image's size already.
+   let predictions = new InputPredictions(
+@@ -90,8 +91,10 @@ export async function readPage(
+   staffs = await joinPiecesWithModel(predictions, staffs, models.staffPieces);
+   const [pairs, crops] = pageInputs(predictions, staffs);
+   const multiStaffs = repairSystems(groupStaffs(staffs, pairs, await models.staffRelations.predict(crops)));
++  await models.unload?.('staffPieces', 'staffRelations');
+   time('staffs');
+   const voices = await parseStaffs(multiStaffs, predictions.preprocessed, models, toInputImage);
++  await models.unload?.('decoder', 'numbers');
+   time('parsing');
+   // Staff spaces are measured on the resized page; the mapping back gives the page's own pixels.
+   const [x0] = toInputImage([0, 0]);
+diff --git a/src/homr/segmentation/inferenceSegnet.ts b/src/homr/segmentation/inferenceSegnet.ts
+index 5fdb38a..6dd342d 100644
+--- a/src/homr/segmentation/inferenceSegnet.ts
++++ b/src/homr/segmentation/inferenceSegnet.ts
+@@ -32,6 +32,15 @@ function extractPatch(image: Image, y: number, x: number, size: number, out: Flo
+     }
+ }
+ 
++/** The gray of a tile that lies on the page and has one gray all over, or null. */
++function grayOf(image: Image, y: number, x: number, size: number): number | null {
++  if (y < 0 || x < 0) return null;
++  const gray = image.data[y * image.width + x];
++  for (let yy = y; yy < y + size; yy++)
++    for (let p = yy * image.width + x, end = p + size; p < end; p++) if (image.data[p] !== gray) return null;
++  return gray;
++}
++
+ /** The class with the highest score for each pixel of each tile, the first on ties, as np.argmax. */
+ function argmax(output: Tensor, tile: number, size: number): Uint8Array {
+   const classes = output.dims[1];
+@@ -101,6 +110,8 @@ export async function extract(
+   const plane = 3 * size * size;
+   const patches: Uint8Array[] = [];
+   let batch: [number, number][] = [];
++  /** The classes of tiles of one gray all over, by that gray: margins and the empty end of a page, read once. */
++  const plain = new Map<number, Uint8Array>();
+ 
+   const runBatch = async () => {
+     const input = new Float32Array(batch.length * plane);
+@@ -116,8 +127,16 @@ export async function extract(
+   for (let yLoop = 0; yLoop < Math.max(h, size); yLoop += step) {
+     const y = Math.min(yLoop, h - size);
+     for (let xLoop = 0; xLoop < Math.max(w, size); xLoop += step) {
+-      batch.push([y, Math.min(xLoop, w - size)]);
++      const x = Math.min(xLoop, w - size);
++      const gray = BATCH_SIZE === 1 ? grayOf(image, y, x, size) : null;
++      const known = gray === null ? undefined : plain.get(gray);
++      if (known) {
++        patches.push(known);
++        continue;
++      }
++      batch.push([y, x]);
+       if (batch.length === BATCH_SIZE) await runBatch();
++      if (gray !== null) plain.set(gray, patches[patches.length - 1]);
+     }
+   }
+   if (batch.length) await runBatch();
+diff --git a/src/homr/staffParsing.ts b/src/homr/staffParsing.ts
+index a97c69a..74c6ec9 100644
+--- a/src/homr/staffParsing.ts
++++ b/src/homr/staffParsing.ts
+@@ -6,11 +6,13 @@ import { cv, mat, matVector, withMats } from './cv.ts';
+ import type { Image } from './image.ts';
+ import { cropImageAndReturnNewTop } from './imageUtils.ts';
+ import type { MultiStaff, Staff } from './model.ts';
++import type { Models } from './models.ts';
+ import { type NumberReader, readNumbers } from './numberRecognition.ts';
+ import { chain, type PointMapping, undoCrop, undoResize } from './pointMapping.ts';
+ import { mean, pyInt, pyRound } from './python.ts';
+ import { dewarpStaffImage } from './staffDewarping.ts';
+-import { parseStaffTromr } from './staffParsingTromr.ts';
++import { predictBest } from './staffParsingTromr.ts';
++import type { Tensor } from './onnx.ts';
+ import { StaffRegions } from './staffRegions.ts';
+ import { layoutOf } from './systemRepair.ts';
+ import type { Staff2Score } from './transformer/staff2score.ts';
+@@ -210,6 +212,7 @@ export function readingOrder(input: MultiStaff[]): {
+ export interface ParsingModels {
+   staff2score: Staff2Score;
+   numbers: NumberReader;
++  unload?: Models['unload'];
+ }
+ 
+ function symbolCenter(symbol: EncodedSymbol): Point | null {
+@@ -220,16 +223,14 @@ function symbolCenter(symbol: EncodedSymbol): Point | null {
+   return [values[0], values[1]];
+ }
+ 
+-/** Reads one staff: its image, the transformer, the numbers, and where each symbol is in the input image. */
+-export async function parseStaffImage(
+-  staff: Staff,
+-  page: Image,
+-  regions: StaffRegions,
++/** Reads one staff, once encoded: the decoder, the numbers, and where each symbol is in the input image. */
++async function readEncoded(
++  prepared: ReturnType<typeof prepareStaffImage>,
++  context: Tensor,
+   models: ParsingModels,
+-  pageToInputImage: PointMapping = (p) => p,
++  pageToInputImage: PointMapping,
+ ): Promise<EncodedSymbol[]> {
+-  const prepared = prepareStaffImage(staff, page, regions);
+-  let result = await parseStaffTromr(models.staff2score, prepared.staff, prepared.image);
++  let result = predictBest(await models.staff2score.decode(context), prepared.staff);
+   result = await readNumbers(prepared.image, result, prepared.staff, models.numbers);
+   for (const symbol of result) {
+     const center = symbolCenter(symbol);
+@@ -324,8 +325,16 @@ export async function parseStaffs(
+   const layout = layoutOf(staffs.find((row) => row.staffs.length === voices)!);
+   const regions = new StaffRegions(staffs);
+   const results = new Map<string, EncodedSymbol[]>();
++  // All staffs go through the encoder before any goes through the decoder, so that the two needn't be in memory
++  // together; what waits in between is 2.5 MB a staff.
++  const encoded = [];
+   for (const { staffIndex, voice, staff } of order) {
+-    const result = await parseStaffImage(staff, page, regions, models, pageToInputImage);
++    const prepared = prepareStaffImage(staff, page, regions);
++    encoded.push({ staffIndex, voice, prepared, context: await models.staff2score.encode(prepared.image) });
++  }
++  await models.unload?.('encoder');
++  for (const { staffIndex, voice, prepared, context } of encoded) {
++    const result = await readEncoded(prepared, context, models, pageToInputImage);
+     if (result.length) results.set(`${staffIndex},${voice}`, result);
+   }
+   return assembleVoices(results, parts, layout, voices);
+diff --git a/src/homr/transformer/decoderInference.ts b/src/homr/transformer/decoderInference.ts
+index 04aca21..4505257 100644
+--- a/src/homr/transformer/decoderInference.ts
++++ b/src/homr/transformer/decoderInference.ts
+@@ -1,30 +1,12 @@
+ // Ported from homr (https://github.com/liebharc/homr), homr/transformer/decoder_inference.py, AGPL-3.0 with homr's
+ // exception. Greedy decoding: at each step the highest score of each branch, until the end token.
+-import { free, type Session, type Tensor } from '../onnx.ts';
+-import { DECODER_DEPTH, DECODER_DIM, DECODER_HEADS, EOS_TOKEN, MAX_SEQ_LEN } from './configs.ts';
++import type { Session, Tensor } from '../onnx.ts';
++import { EOS_TOKEN } from './configs.ts';
+ import { type Branch, EncodedSymbol, INVERSE } from './vocabulary.ts';
+ 
+-const OUTPUTS: [string, Branch][] = [
+-  ['out_rhythms', 'rhythm'],
+-  ['out_pitchs', 'pitch'],
+-  ['out_lifts', 'lift'],
+-  ['out_positions', 'position'],
+-  ['out_articulations', 'articulation'],
+-  ['out_slurs', 'slur'],
+-];
+ /** homr's detokenize leaves these out, but its vocabularies name them BOS, EOS and PAD, so it leaves out nothing. */
+ const SPECIAL = new Set(['[BOS]', '[EOS]', '[PAD]']);
+ 
+-/** np.argmax of the last position: the first highest. */
+-function argmaxLast(tensor: Tensor): number {
+-  const size = tensor.dims[tensor.dims.length - 1];
+-  const data = tensor.data as Float32Array;
+-  const from = data.length - size;
+-  let best = 0;
+-  for (let i = 1; i < size; i++) if (data[from + i] > data[from + best]) best = i;
+-  return best;
+-}
+-
+ /** homr's detokenize of one token: the special tokens give nothing. */
+ function detokenize(index: number, branch: Branch): string | undefined {
+   const token = INVERSE[branch].get(index);
+@@ -32,86 +14,38 @@ function detokenize(index: number, branch: Branch): string | undefined {
+   return SPECIAL.has(token) ? undefined : token;
+ }
+ 
+-const token = (value: number): Tensor => ({ data: BigInt64Array.from([BigInt(value)]), dims: [1, 1], type: 'int64' });
+-
+ export class ScoreDecoder {
+   constructor(private session: Session) {}
+ 
+-  async generate(startToken: number, nonoteToken: number, context: Tensor): Promise<EncodedSymbol[]> {
+-    const headDim = DECODER_DIM / DECODER_HEADS;
+-    let cache: Tensor[] = Array.from({ length: DECODER_DEPTH * 4 }, () => ({
+-      data: new Float32Array(0),
+-      dims: [1, DECODER_HEADS, 0, headDim],
+-      type: 'float32' as const,
+-    }));
+-    // After the first step only the first context column goes in, as homr's [:, :1].
+-    const reduced: Tensor = {
+-      data: (context.data as Float32Array).slice(0, context.dims[2]),
+-      dims: [context.dims[0], 1, context.dims[2]],
+-      type: 'float32',
+-    };
+-    const last = {
+-      rhythm: startToken,
+-      pitch: nonoteToken,
+-      lift: nonoteToken,
+-      articulation: nonoteToken,
+-      slur: nonoteToken,
+-    };
++  /**
++   * Changed for DemKIANO: the model holds the loop over the symbols, so a staff takes one call and the caches, 42 MB a
++   * symbol, no longer pass through JavaScript. Each step computes what homr's own decoder does; see tools/mo-hinh there.
++   */
++  async generate(context: Tensor): Promise<EncodedSymbol[]> {
++    const { tokens, centers } = await this.session.run({ dk_ctx: context });
++    const rows = tokens.data as BigInt64Array;
+     const symbols: EncodedSymbol[] = [];
+-    for (let step = 0; step < MAX_SEQ_LEN; step++) {
+-      const feeds: Record<string, Tensor> = {
+-        rhythms: token(last.rhythm),
+-        pitchs: token(last.pitch),
+-        lifts: token(last.lift),
+-        articulations: token(last.articulation),
+-        slurs: token(last.slur),
+-        context: step === 0 ? context : reduced,
+-        cache_len: { data: BigInt64Array.from([BigInt(step)]), dims: [1], type: 'int64' },
+-      };
+-      cache.forEach((value, i) => {
+-        feeds[`cache_in${i}`] = value;
+-      });
+-      let outputs: Record<string, Tensor>;
+-      try {
+-        outputs = await this.session.run(feeds);
+-      } finally {
+-        // About 42 MB a step, for each symbol.
+-        cache.forEach(free);
+-      }
+-      cache = cache.map((_, i) => outputs[`cache_out${i}`]);
+-      const samples = Object.fromEntries(
+-        OUTPUTS.map(([name, branch]) => [branch, argmaxLast(outputs[name])]),
+-      ) as Record<Branch, number>;
+-      if (samples.rhythm === EOS_TOKEN) break;
+-      const word = (branch: Branch) => {
+-        const value = detokenize(samples[branch], branch);
++    for (let at = 0; at < rows.length; at += 6) {
++      const [rhythm, pitch, lift, articulation, slur, position] = Array.from(rows.subarray(at, at + 6), Number);
++      if (rhythm === EOS_TOKEN) break;
++      const word = (index: number, branch: Branch) => {
++        const value = detokenize(index, branch);
+         // homr takes the first detokenized token, which fails if it was a special one.
+         if (value === undefined) throw new Error(`The model gave a special token for ${branch}`);
+         return value;
+       };
+-      const attention = outputs.attention;
+       symbols.push(
+         new EncodedSymbol(
+-          word('rhythm'),
+-          word('pitch'),
+-          word('lift'),
+-          word('articulation'),
+-          word('slur'),
+-          word('position'),
+-          {
+-            shape: [...attention.dims],
+-            dtype: 'float32',
+-            data: (attention.data as Float32Array).slice(),
+-          },
++          word(rhythm, 'rhythm'),
++          word(pitch, 'pitch'),
++          word(lift, 'lift'),
++          word(articulation, 'articulation'),
++          word(slur, 'slur'),
++          word(position, 'position'),
++          { shape: [2], dtype: 'float32', data: (centers.data as Float32Array).slice(at / 3, at / 3 + 2) },
+         ),
+       );
+-      last.rhythm = samples.rhythm;
+-      last.pitch = samples.pitch;
+-      last.lift = samples.lift;
+-      last.articulation = samples.articulation;
+-      last.slur = samples.slur;
+     }
+-    cache.forEach(free);
+     return symbols;
+   }
+ }
+diff --git a/src/homr/transformer/staff2score.ts b/src/homr/transformer/staff2score.ts
+index ce02786..c072c1f 100644
+--- a/src/homr/transformer/staff2score.ts
++++ b/src/homr/transformer/staff2score.ts
+@@ -1,8 +1,7 @@
+ // Ported from homr (https://github.com/liebharc/homr), homr/transformer/staff2score.py, AGPL-3.0 with homr's
+ // exception. Reads one staff image with the transformer.
+ import type { Image } from '../image.ts';
+-import type { Session } from '../onnx.ts';
+-import { BOS_TOKEN, NONOTE_TOKEN } from './configs.ts';
++import { free, type Session, type Tensor } from '../onnx.ts';
+ import { ScoreDecoder } from './decoderInference.ts';
+ import { Encoder } from './encoderInference.ts';
+ import type { EncodedSymbol } from './vocabulary.ts';
+@@ -25,7 +24,20 @@ export class Staff2Score {
+   }
+ 
+   async predict(image: Image): Promise<EncodedSymbol[]> {
+-    const context = await this.encoder.generate(transform(image), [1, 1, image.height, image.width]);
+-    return this.decoder.generate(BOS_TOKEN, NONOTE_TOKEN, context);
++    return this.decode(await this.encode(image));
++  }
++
++  /** The first half of predict: what the encoder sees in the image. */
++  encode(image: Image): Promise<Tensor> {
++    return this.encoder.generate(transform(image), [1, 1, image.height, image.width]);
++  }
++
++  /** The second half of predict, which frees the context. */
++  async decode(context: Tensor): Promise<EncodedSymbol[]> {
++    try {
++      return await this.decoder.generate(context);
++    } finally {
++      free(context);
++    }
+   }
+ }
+diff --git a/src/manifest.ts b/src/manifest.ts
+index 66267ca..6bb8948 100644
+--- a/src/manifest.ts
++++ b/src/manifest.ts
+@@ -27,8 +27,8 @@ export const MODELS: readonly Model[] = [
+   {
+     name: 'decoder',
+     url: 'https://huggingface.co/hyperraccoon/homr-web/resolve/f1b4bc68b55fa54fe77350e5560dc3c2c7109850/decoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.onnx',
+-    bytes: 47357593,
+-    sha256: 'a9ec701ded132e720807b1d0910bc6ee0677cba1c2807a4d4c82cdf5ba48c691',
++    bytes: 47308613,
++    sha256: '2f9685b935e98eb19e83e5555d012cc62324ad7290721e287febc4edf16471ab',
+   },
+   {
+     name: 'staffRelations',
+diff --git a/src/protocol.ts b/src/protocol.ts
+index 70d97ea..e4c4e44 100644
+--- a/src/protocol.ts
++++ b/src/protocol.ts
+@@ -73,14 +73,17 @@ export interface DrawnPageMessage {
+ export type ToWorker =
+   | SmokeMessage
+   | PagesMessage
+-  | { type: 'init'; providers: Providers; assets: string; timings: boolean }
++  | { type: 'init'; providers: Providers; assets: string; timings: boolean; threads?: number }
+   | { type: 'model'; name: ModelName; sha256: string; bytes: ArrayBuffer }
++  /** Instead of the models: they are asked for with `need` when a page needs them, and let go after. */
++  | { type: 'lazy' }
+   | { type: 'read'; id: number; files: Blob[] };
+ 
+ export type FromWorker =
+   | { type: 'smoke'; cv: boolean; session: boolean }
+   | { type: 'pages'; pages: DrawnPageMessage[] }
+   | { type: 'loaded'; name: ModelName }
++  | { type: 'need'; name: ModelName }
+   | { type: 'progress'; id: number; step: 'pages'; done: number; total: number; quarters: number }
+   | { type: 'result'; id: number; result: ReadResult }
+   | { type: 'error'; id: number | null; message: string; kind?: ReadErrorKind; page?: number };
+diff --git a/src/reader.ts b/src/reader.ts
+index b71d8cc..45ca92a 100644
+--- a/src/reader.ts
++++ b/src/reader.ts
+@@ -20,6 +20,13 @@ export interface ReaderOptions {
+   onProgress?(progress: Progress): void;
+   /** 'auto' uses WebGPU for segmentation and the encoder where there is a graphics card; 'wasm' never does. */
+   providers?: Providers;
++  /**
++   * Asks for each model when a page needs it and lets go of it after, so that the big ones are never in memory
++   * together. loadModel is then called once a page for each model, and should answer from the page's own storage.
++   */
++  lazy?: boolean;
++  /** At most this many threads; fewer take less memory and more time. */
++  threads?: number;
+   /** Where the PDF.js assets of homr-web (dist/pdfjs) are served, ending in a slash. */
+   assets?: string | URL;
+   /** Adds the seconds each stage of each page took to the results, for measuring. */
+@@ -109,7 +116,7 @@ export async function createReader(
+   options: ReaderOptions,
+   startWorker: () => WorkerLike = defaultWorker,
+ ): Promise<Reader> {
+-  const { loadModel, onProgress, providers = 'auto', timings = false } = options;
++  const { loadModel, onProgress, providers = 'auto', timings = false, lazy = false, threads } = options;
+   // Kept apart from new URL(): bundlers would take a folder there for a file to bundle.
+   const here = import.meta.url;
+   const assets = String(options.assets ?? new URL('./pdfjs/', here));
+@@ -124,7 +131,21 @@ export async function createReader(
+     const stop = () => starting.fail(signal?.reason ?? new DOMException('The read was stopped', 'AbortError'));
+     signal?.addEventListener('abort', stop, { once: true });
+     try {
+-      starting.worker.postMessage({ type: 'init', providers, assets, timings });
++      starting.worker.postMessage({ type: 'init', providers, assets, timings, threads });
++      if (lazy) {
++        starting.worker.addEventListener('message', async ({ data }) => {
++          const model = data.type === 'need' && MODELS.find((m) => m.name === data.name);
++          if (!model) return;
++          try {
++            const bytes = ownBuffer(await loadModel(model));
++            starting.worker.postMessage({ type: 'model', name: model.name, sha256: model.sha256, bytes }, [bytes]);
++          } catch (error) {
++            starting.fail(new ReadError('model', (error as Error).message));
++          }
++        });
++        starting.worker.postMessage({ type: 'lazy' });
++        return starting;
++      }
+       for (const [index, model] of MODELS.entries()) {
+         const bytes = ownBuffer(await loadModel(model));
+         await starting.exchange<void>(
+diff --git a/src/reading.ts b/src/reading.ts
+index abb1a5f..9fc614a 100644
+--- a/src/reading.ts
++++ b/src/reading.ts
+@@ -6,7 +6,7 @@ import { ReadError } from './errors.ts';
+ import { loadCv } from './homr/cv.ts';
+ import type { Image } from './homr/image.ts';
+ import { type Strip, stripsOf, type TextItem } from './homr/layout.ts';
+-import { MODEL_NAMES, type ModelName, type Models, modelsFromSessions } from './homr/models.ts';
++import { lazyModels, MODEL_NAMES, type ModelName, type Models, modelsFromSessions } from './homr/models.ts';
+ import { freeBuffer, type Session } from './homr/onnx.ts';
+ import { NoStaffDetectedError, runHomr } from './homr/processImage.ts';
+ import { serialize } from './homr/xml.ts';
+@@ -37,18 +37,31 @@ export function createReading(host: Host) {
+   const sessions: Partial<Record<ModelName, Session>> = {};
+   let models: Models | undefined;
+ 
+-  async function loadModel(name: ModelName, sha256: string, bytes: ArrayBuffer) {
++  async function sessionFrom(name: ModelName, sha256: string, bytes: ArrayBuffer): Promise<Session> {
+     // A stale cache or an error page from a proxy would otherwise fail later, in a confusing way.
+     if (hex(await crypto.subtle.digest('SHA-256', bytes)) !== sha256)
+       throw new ReadError('model', `The ${name} model is not the expected one`);
+     try {
+-      sessions[name] = await host.createSession(name, new Uint8Array(bytes));
++      return await host.createSession(name, new Uint8Array(bytes));
+     } catch (error) {
+-      throw new ReadError('model', `The ${name} model can't be started: ${(error as Error).message}`);
++      const message = (error as Error).message;
++      throw new ReadError(OUT_OF_MEMORY.test(message) ? 'memory' : 'model', `The ${name} model can't be started: ${message}`);
+     } finally {
+       // The session has a copy of its own. Left to itself, WebKit keeps all the models' bytes, 175 MB, while it reads.
+       freeBuffer(bytes);
+     }
++  }
++
++  /** Instead of loadModel for each: asks for a model's bytes when a page needs it, and lets go of it after. */
++  function useLazily(bytesOf: (name: ModelName) => Promise<{ sha256: string; bytes: ArrayBuffer }>) {
++    models = lazyModels(async (name) => {
++      const { sha256, bytes } = await bytesOf(name);
++      return sessionFrom(name, sha256, bytes);
++    });
++  }
++
++  async function loadModel(name: ModelName, sha256: string, bytes: ArrayBuffer) {
++    sessions[name] = await sessionFrom(name, sha256, bytes);
+     if (MODEL_NAMES.every((n) => sessions[n])) models = modelsFromSessions(sessions as Record<ModelName, Session>);
+   }
+ 
+@@ -109,5 +122,5 @@ export function createReading(host: Host) {
+     else host.post({ type: 'error', id, message });
+   }
+ 
+-  return { loadModel, read, reportError };
++  return { loadModel, useLazily, read, reportError };
+ }
+diff --git a/src/worker.ts b/src/worker.ts
+index 9428217..5da64c9 100644
+--- a/src/worker.ts
++++ b/src/worker.ts
+@@ -12,6 +12,19 @@ interface Scope {
+ }
+ const scope = self as unknown as Scope;
+ 
++/**
++ * onnxruntime-web reserves 4 GB of addresses for its shared memory, which a phone may refuse outright. Reading a page
++ * takes 0.3 GB, so 1 GB is enough.
++ */
++const MOST_PAGES = 16384;
++const NativeMemory = WebAssembly.Memory;
++WebAssembly.Memory = new Proxy(NativeMemory, {
++  construct: (target, [descriptor]: [WebAssembly.MemoryDescriptor]) =>
++    new target(
++      (descriptor.maximum ?? 0) > MOST_PAGES ? { ...descriptor, maximum: MOST_PAGES } : descriptor,
++    ),
++});
++
+ setCvLoader(async () => {
+   // dist/opencv.js is OpenCV.js wrapped as an ES module by scripts/build.ts. Bundlers copy it as an asset from this
+   // new URL(), instead of converting its CommonJS export, a promise, into an object that only looks like one.
+@@ -20,9 +33,13 @@ setCvLoader(async () => {
+   return (load as () => Promise<{ cv: Cv }>)();
+ });
+ 
++/** All cores up to four; beyond that half of them, up to eight, since a core often counts as two. */
++const threadsFor = (cores: number) => Math.max(Math.min(4, cores), Math.min(8, cores >> 1));
++
+ let providers: Providers = 'auto';
+ let assets = '';
+ let timings = false;
++let threads = Number.POSITIVE_INFINITY;
+ 
+ async function hasGraphicsCard() {
+   if (providers === 'wasm') return false;
+@@ -42,7 +59,8 @@ const startRuntime = () => {
+     // onnxruntime-web reports where it placed each node as a warning; only errors are worth the page's console.
+     ort.env.logLevel = 'error';
+     // Threads need the page to be cross-origin isolated; without it, onnxruntime-web uses one.
+-    ort.env.wasm.numThreads = crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
++    ort.env.wasm.numThreads = crossOriginIsolated ? Math.min(threads, threadsFor(navigator.hardwareConcurrency || 1))
++      : 1;
+     setOrt(ort);
+     return usesGpu;
+   })();
+@@ -61,11 +79,25 @@ const reading = createReading({
+   timings: () => timings,
+ });
+ 
++/** The models asked for with `need`, until their bytes come. */
++const asked = new Map<ModelName, (model: { sha256: string; bytes: ArrayBuffer }) => void>();
++
+ scope.addEventListener('message', async ({ data }) => {
+   const id = data.type === 'read' ? data.id : null;
+   try {
+     if (data.type === 'init') {
+-      ({ providers, assets, timings } = data);
++      ({ providers, assets, timings, threads = threads } = data);
++    } else if (data.type === 'lazy') {
++      reading.useLazily(
++        (name) =>
++          new Promise((resolve) => {
++            asked.set(name, resolve);
++            scope.postMessage({ type: 'need', name });
++          }),
++      );
++    } else if (data.type === 'model' && asked.has(data.name)) {
++      asked.get(data.name)!(data);
++      asked.delete(data.name);
+     } else if (data.type === 'model') {
+       await reading.loadModel(data.name, data.sha256, data.bytes);
+       scope.postMessage({ type: 'loaded', name: data.name });

@@ -12,6 +12,15 @@ import { createSession, setOrt } from './homr/onnx.js';
 import { countPages, drawPages } from './pages.js';
 import { createReading } from './reading.js';
 const scope = self;
+/**
+ * onnxruntime-web reserves 4 GB of addresses for its shared memory, which a phone may refuse outright. Reading a page
+ * takes 0.3 GB, so 1 GB is enough.
+ */
+const MOST_PAGES = 16384;
+const NativeMemory = WebAssembly.Memory;
+WebAssembly.Memory = new Proxy(NativeMemory, {
+    construct: (target, [descriptor]) => new target((descriptor.maximum ?? 0) > MOST_PAGES ? { ...descriptor, maximum: MOST_PAGES } : descriptor),
+});
 setCvLoader(async () => {
     // dist/opencv.js is OpenCV.js wrapped as an ES module by scripts/build.ts. Bundlers copy it as an asset from this
     // new URL(), instead of converting its CommonJS export, a promise, into an object that only looks like one.
@@ -19,9 +28,12 @@ setCvLoader(async () => {
     const { load } = await import(/* webpackIgnore: true */ /* @vite-ignore */ __rewriteRelativeImportExtension(url));
     return load();
 });
+/** All cores up to four; beyond that half of them, up to eight, since a core often counts as two. */
+const threadsFor = (cores) => Math.max(Math.min(4, cores), Math.min(8, cores >> 1));
 let providers = 'auto';
 let assets = '';
 let timings = false;
+let threads = Number.POSITIVE_INFINITY;
 async function hasGraphicsCard() {
     if (providers === 'wasm')
         return false;
@@ -40,7 +52,8 @@ const startRuntime = () => {
         // onnxruntime-web reports where it placed each node as a warning; only errors are worth the page's console.
         ort.env.logLevel = 'error';
         // Threads need the page to be cross-origin isolated; without it, onnxruntime-web uses one.
-        ort.env.wasm.numThreads = crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+        ort.env.wasm.numThreads = crossOriginIsolated ? Math.min(threads, threadsFor(navigator.hardwareConcurrency || 1))
+            : 1;
         setOrt(ort);
         return usesGpu;
     })();
@@ -55,11 +68,23 @@ const reading = createReading({
     countPages: (files) => countPages(files, { assets }),
     timings: () => timings,
 });
+/** The models asked for with `need`, until their bytes come. */
+const asked = new Map();
 scope.addEventListener('message', async ({ data }) => {
     const id = data.type === 'read' ? data.id : null;
     try {
         if (data.type === 'init') {
-            ({ providers, assets, timings } = data);
+            ({ providers, assets, timings, threads = threads } = data);
+        }
+        else if (data.type === 'lazy') {
+            reading.useLazily((name) => new Promise((resolve) => {
+                asked.set(name, resolve);
+                scope.postMessage({ type: 'need', name });
+            }));
+        }
+        else if (data.type === 'model' && asked.has(data.name)) {
+            asked.get(data.name)(data);
+            asked.delete(data.name);
         }
         else if (data.type === 'model') {
             await reading.loadModel(data.name, data.sha256, data.bytes);

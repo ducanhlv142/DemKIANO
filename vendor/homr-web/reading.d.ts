@@ -14,6 +14,10 @@ export interface Host {
 }
 export declare function createReading(host: Host): {
     loadModel: (name: ModelName, sha256: string, bytes: ArrayBuffer) => Promise<void>;
+    useLazily: (bytesOf: (name: ModelName) => Promise<{
+        sha256: string;
+        bytes: ArrayBuffer;
+    }>) => void;
     read: (id: number, files: Blob[]) => Promise<void>;
     reportError: (error: unknown, id: number | null) => void;
 };

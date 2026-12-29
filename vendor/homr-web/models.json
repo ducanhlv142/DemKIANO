@@ -28,7 +28,12 @@
       "releaseSha256": "92de68e9e5c83164e23c65b8e07f6ace3cc8df86eac26635bceeed7e6a33c978",
       "onnx": "decoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.onnx",
       "bytes": 47357593,
-      "sha256": "a9ec701ded132e720807b1d0910bc6ee0677cba1c2807a4d4c82cdf5ba48c691"
+      "sha256": "a9ec701ded132e720807b1d0910bc6ee0677cba1c2807a4d4c82cdf5ba48c691",
+      "recipe": {
+        "file": "decoder-cong-thuc.json",
+        "bytes": 47308613,
+        "sha256": "2f9685b935e98eb19e83e5555d012cc62324ad7290721e287febc4edf16471ab"
+      }
     },
     {
       "name": "staffRelations",

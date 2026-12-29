@@ -24,6 +24,8 @@ export class LiveMixer implements Clock {
   private counts = new Map<boolean, VoiceBank['count']>();
   bankError: string | null = null;
   constructor(levels: Levels) {
+    // iPhone gạt im lặng thì Web Audio tắt tiếng, trừ khi trang báo mình là trình phát nhạc
+    const session = (navigator as { audioSession?: { type: string } }).audioSession; if (session) session.type = 'playback';
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.buses = buildBuses(this.ctx, levels);
     this.m = { ctx: this.ctx, bus: this.buses.bus, bank: this.bank, voice: 'nu', shift: 0 };

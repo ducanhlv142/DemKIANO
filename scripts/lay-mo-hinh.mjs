@@ -29,11 +29,19 @@ async function get(m) {
     mkdirSync(kho, { recursive: true }); writeFileSync(`${f}.tam`, b); renameSync(`${f}.tam`, f); return b;
   } catch (e) { if (i >= 3) throw new Error(`Không tải được mô hình ${m.name}: ${e.message}`, { cause: e }); await new Promise((r) => setTimeout(r, 3000)); }
 }
+/** Dựng mô hình đã sửa từ mô hình gốc: công thức là các đoạn chép nguyên [vị trí, độ dài] và vài đoạn byte mới (base64). Xem tools/mo-hinh. */
+function sua(m, b) {
+  if (!m.recipe) return { b, sha256: m.sha256 };
+  const ops = JSON.parse(readFileSync(new URL(`../vendor/homr-web/${m.recipe.file}`, import.meta.url), 'utf8'));
+  const r = Buffer.concat(ops.map((o) => (typeof o === 'string' ? Buffer.from(o, 'base64') : b.subarray(o[0], o[0] + o[1]))));
+  if (sha(r) !== m.recipe.sha256) throw new Error(`Không dựng được mô hình ${m.name}`);
+  return { b: r, sha256: m.recipe.sha256 };
+}
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 const models = [];
 for (const m of list.models) {
-  const b = await get(m), parts = [];
-  for (let i = 0; i < b.length; i += PART) { const n = `${m.name}-${m.sha256.slice(0, 12)}-${parts.length}.bin`; writeFileSync(join(out, n), b.subarray(i, i + PART)); parts.push(n); }
+  const { b, sha256 } = sua(m, await get(m)), parts = [];
+  for (let i = 0; i < b.length; i += PART) { const n = `${m.name}-${sha256.slice(0, 12)}-${parts.length}.bin`; writeFileSync(join(out, n), b.subarray(i, i + PART)); parts.push(n); }
   models.push({ name: m.name, bytes: b.length, parts });
 }
 writeFileSync(join(out, 'danh-sach.json'), JSON.stringify({ models }));

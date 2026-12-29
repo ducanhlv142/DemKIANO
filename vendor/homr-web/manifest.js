@@ -14,8 +14,8 @@ export const MODELS = [
     {
         name: 'decoder',
         url: 'https://huggingface.co/hyperraccoon/homr-web/resolve/f1b4bc68b55fa54fe77350e5560dc3c2c7109850/decoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.onnx',
-        bytes: 47357593,
-        sha256: 'a9ec701ded132e720807b1d0910bc6ee0677cba1c2807a4d4c82cdf5ba48c691',
+        bytes: 47308613,
+        sha256: '2f9685b935e98eb19e83e5555d012cc62324ad7290721e287febc4edf16471ab',
     },
     {
         name: 'staffRelations',

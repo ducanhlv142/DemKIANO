@@ -5,7 +5,7 @@
 import { ReadError } from './errors.js';
 import { loadCv } from './homr/cv.js';
 import { stripsOf } from './homr/layout.js';
-import { MODEL_NAMES, modelsFromSessions } from './homr/models.js';
+import { lazyModels, MODEL_NAMES, modelsFromSessions } from './homr/models.js';
 import { freeBuffer } from './homr/onnx.js';
 import { NoStaffDetectedError, runHomr } from './homr/processImage.js';
 import { serialize } from './homr/xml.js';
@@ -18,20 +18,31 @@ const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).pa
 export function createReading(host) {
     const sessions = {};
     let models;
-    async function loadModel(name, sha256, bytes) {
+    async function sessionFrom(name, sha256, bytes) {
         // A stale cache or an error page from a proxy would otherwise fail later, in a confusing way.
         if (hex(await crypto.subtle.digest('SHA-256', bytes)) !== sha256)
             throw new ReadError('model', `The ${name} model is not the expected one`);
         try {
-            sessions[name] = await host.createSession(name, new Uint8Array(bytes));
+            return await host.createSession(name, new Uint8Array(bytes));
         }
         catch (error) {
-            throw new ReadError('model', `The ${name} model can't be started: ${error.message}`);
+            const message = error.message;
+            throw new ReadError(OUT_OF_MEMORY.test(message) ? 'memory' : 'model', `The ${name} model can't be started: ${message}`);
         }
         finally {
             // The session has a copy of its own. Left to itself, WebKit keeps all the models' bytes, 175 MB, while it reads.
             freeBuffer(bytes);
         }
+    }
+    /** Instead of loadModel for each: asks for a model's bytes when a page needs it, and lets go of it after. */
+    function useLazily(bytesOf) {
+        models = lazyModels(async (name) => {
+            const { sha256, bytes } = await bytesOf(name);
+            return sessionFrom(name, sha256, bytes);
+        });
+    }
+    async function loadModel(name, sha256, bytes) {
+        sessions[name] = await sessionFrom(name, sha256, bytes);
         if (MODEL_NAMES.every((n) => sessions[n]))
             models = modelsFromSessions(sessions);
     }
@@ -99,5 +110,5 @@ export function createReading(host) {
         else
             host.post({ type: 'error', id, message });
     }
-    return { loadModel, read, reportError };
+    return { loadModel, useLazily, read, reportError };
 }

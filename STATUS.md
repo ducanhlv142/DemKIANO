@@ -17,10 +17,11 @@ Ngoại tuyến (hồ sơ Chrome thật trên đĩa, tắt máy chủ và bật 
 
 `DemKIANO.bat` trên máy Windows Server của GitHub không có Node trong PATH, chỉ có mình tệp .bat (workflow `thu-windows.yml`, hai hồ sơ: tên thường và tên có dấu): tự tải Node, app, Audiveris, mở trang và đọc được một trang nhạc in. Lần đầu khoảng 3–4 phút, không hỏi gì. Chưa thử `Phat-hanh.bat` với tài khoản thật và chưa thử Windows 10/11 của người dùng.
 
-Đọc ảnh và PDF trong trình duyệt (homr-web 81e5d14, chỉ WebAssembly):
+Đọc ảnh và PDF trong trình duyệt (homr-web 81e5d14 có sửa, xem vendor/homr-web/NGUON.md, chỉ WebAssembly):
 
 - Bộ đọc homr 1.0.0 gốc so với Audiveris 5.11 trên 9 trang dựng bằng Verovio và 9 trang đó làm giả ảnh chụp (nghiêng, phối cảnh, bóng, mờ): homr đúng hẳn 71% và 72% số ô, Audiveris 52% và 34%, đều chưa qua bước app tự sửa. Hai trang (berlin, foster) kéo cả hai xuống thấp như nhau, nghi mốc so sánh lệch chứ chưa rõ. Chưa đo trên ảnh chụp thật; trang dựng bằng Verovio có thể giống dữ liệu huấn luyện của homr nên kết quả thật có thể thấp hơn.
-- homr-web trong Chrome cho số nốt đúng bằng bản gốc ở 2 trang đã so. Máy 4 nhân: 22 giây trang 4 khuông, 71 giây trang 12 khuông; không cô lập nguồn gốc (một luồng) 122 giây. Đỉnh bộ nhớ khoảng 1 GB.
+- Sau khi tăng tốc ngày 29/12/2026, bản trong Chrome cho điểm bằng homr gốc trên cả 18 trang. Máy 4 nhân: 7 đến 39 giây mỗi trang; trang 4 khuông 22 giây còn 10–18, trang 12 khuông 71 giây còn 32–37, một luồng 122 giây còn khoảng 84. Hai trang liền trong app 56 giây còn 37–40.
+- Đỉnh bộ nhớ của tiến trình khi chỉ đọc một trang: khoảng 1.015 MB còn 700–830 MB. Đo trong cả app với hai trang thì vẫn 1,2–1,3 GB, dao động theo lúc Chrome dọn rác, chưa thấy giảm rõ. Khi trình duyệt báo thiếu bộ nhớ, app tự đọc lại bằng một luồng (đã thử bằng lỗi giả lập). Chưa thử trên iPhone thật.
 - Cả luồng qua `wrangler dev`: PDF một trang, nhận dạng, phát có tiếng; mất mạng mở lại vẫn đọc được. Chưa thử Safari hay iPhone thật.
 
 Trang công khai <https://demkiano.demkiano.workers.dev> (28/12/2026): Chrome sạch trên máy Ubuntu của GitHub mở qua HTTPS, tải lại, Tập thử ngay có tiếng (đo mức tín hiệu, không phải tai người), mở tệp MXL phát được, phông tải đủ, không gọi ra máy chủ khác, tệp thiếu trả 404, ngắt mạng mở lại vẫn tập được. Chưa thử điện thoại thật.

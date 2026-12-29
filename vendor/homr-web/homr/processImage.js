@@ -34,6 +34,7 @@ async function predictionsOf(input, models, time) {
     const preprocessed = applyClahe(image);
     time('prepare');
     const result = await extract(preprocessed, models.segmentation, { stepSize: 320 });
+    await models.unload?.('segmentation');
     time('segmentation');
     // homr resizes the page and its CLAHE image to the masks, which have the CLAHE image's size already.
     let predictions = new InputPredictions(image, preprocessed, result.notehead, result.symbols, result.staff, result.clefsKeys, result.stemsRests);
@@ -51,8 +52,10 @@ export async function readPage(image, models, inheritedTimes = null) {
     staffs = await joinPiecesWithModel(predictions, staffs, models.staffPieces);
     const [pairs, crops] = pageInputs(predictions, staffs);
     const multiStaffs = repairSystems(groupStaffs(staffs, pairs, await models.staffRelations.predict(crops)));
+    await models.unload?.('staffPieces', 'staffRelations');
     time('staffs');
     const voices = await parseStaffs(multiStaffs, predictions.preprocessed, models, toInputImage);
+    await models.unload?.('decoder', 'numbers');
     time('parsing');
     // Staff spaces are measured on the resized page; the mapping back gives the page's own pixels.
     const [x0] = toInputImage([0, 0]);

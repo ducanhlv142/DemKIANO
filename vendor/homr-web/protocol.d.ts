@@ -77,11 +77,16 @@ export type ToWorker = SmokeMessage | PagesMessage | {
     providers: Providers;
     assets: string;
     timings: boolean;
+    threads?: number;
 } | {
     type: 'model';
     name: ModelName;
     sha256: string;
     bytes: ArrayBuffer;
+}
+/** Instead of the models: they are asked for with `need` when a page needs them, and let go after. */
+ | {
+    type: 'lazy';
 } | {
     type: 'read';
     id: number;
@@ -96,6 +101,9 @@ export type FromWorker = {
     pages: DrawnPageMessage[];
 } | {
     type: 'loaded';
+    name: ModelName;
+} | {
+    type: 'need';
     name: ModelName;
 } | {
     type: 'progress';

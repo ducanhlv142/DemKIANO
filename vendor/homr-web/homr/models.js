@@ -24,6 +24,41 @@ export async function createModels(bytesOf, providers = ['wasm']) {
     }
     return modelsFromSessions(sessions);
 }
+/**
+ * Models whose sessions are made at their first run and can be let go in between, so that the big ones are never in
+ * memory together.
+ */
+export function lazyModels(create) {
+    const made = {};
+    const unload = async (...names) => {
+        for (const name of names) {
+            const session = made[name];
+            delete made[name];
+            await (await session)?.release();
+        }
+    };
+    const lazy = (name) => {
+        let outputNames = [];
+        let inputNames = [];
+        return {
+            get inputNames() {
+                return inputNames;
+            },
+            get outputNames() {
+                return outputNames;
+            },
+            async run(feeds) {
+                made[name] ??= create(name);
+                const session = await made[name];
+                ({ inputNames, outputNames } = session);
+                return session.run(feeds);
+            },
+            release: () => unload(name),
+        };
+    };
+    const sessions = Object.fromEntries(MODEL_NAMES.map((name) => [name, lazy(name)]));
+    return { ...modelsFromSessions(sessions), unload };
+}
 /** The models from sessions already made, one for each name. */
 export function modelsFromSessions(sessions) {
     return {

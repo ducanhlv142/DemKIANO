@@ -20,12 +20,22 @@ export async function browserOmr(): Promise<BrowserOmr | null> {
 export const diedLastTime = () => { try { const d = !!localStorage.getItem(MARK); localStorage.removeItem(MARK); return d; } catch { return false; } };
 const mark = (on: boolean) => { try { if (on) localStorage.setItem(MARK, '1'); else localStorage.removeItem(MARK); } catch { /* chế độ riêng tư */ } };
 
-async function modelBytes(m: Models['models'][number], c: Cache | null, got: (n: number) => void, signal: AbortSignal) {
+/** Tải trước cho đủ mọi phần. Trình duyệt không cho giữ lại thì giữ tạm trong `held`. */
+async function download(list: Models, c: Cache | null, held: Map<string, Blob>, got: (n: number) => void, signal: AbortSignal) {
+  for (const m of list.models) for (const p of m.parts) {
+    if (await c?.match(at(p))) { got(m.bytes / m.parts.length); continue; }
+    const r = await fetch(at(p), { signal }); if (!r.ok) throw new Error('Không tải được bộ đọc bản nhạc. Hãy kiểm tra mạng rồi thử lại.');
+    // Ghi thẳng xuống bộ nhớ trang, không gom cả phần trong RAM; bị từ chối thì tải lại để giữ tạm
+    try { if (!c) throw new Error('không có Cache'); await c.put(at(p), r); } catch { signal.throwIfAborted(); held.set(p, await (r.bodyUsed ? await fetch(at(p), { signal }) : r).blob()); }
+    got(m.bytes / m.parts.length);
+  }
+}
+async function modelBytes(m: Models['models'][number], c: Cache | null, held: Map<string, Blob>) {
   const out = new Uint8Array(m.bytes); let o = 0;
   for (const p of m.parts) {
-    let r = await c?.match(at(p));
-    if (!r) { r = await fetch(at(p), { signal }); if (!r.ok) throw new Error('Không tải được bộ đọc bản nhạc. Hãy kiểm tra mạng rồi thử lại.'); await c?.put(at(p), r.clone()).catch(() => undefined); }
-    const b = new Uint8Array(await r.arrayBuffer()); if (o + b.length > out.length) throw new Error('Bộ đọc bản nhạc tải về bị hỏng. Hãy thử lại.'); out.set(b, o); o += b.length; got(b.length);
+    const r = held.get(p) ?? (await c?.match(at(p))) ?? (await fetch(at(p)));
+    const rd = (r instanceof Blob ? r.stream() : r.body!).getReader();
+    for (let x = await rd.read(); !x.done; x = await rd.read()) { if (o + x.value.length > out.length) throw new Error('Bộ đọc bản nhạc tải về bị hỏng. Hãy thử lại.'); out.set(x.value, o); o += x.value.length; }
   }
   return out.buffer;
 }
@@ -38,21 +48,30 @@ export async function readInBrowser(omr: BrowserOmr, pages: Blob[], say: (text: 
   // Điện thoại tự khóa màn hình là việc đọc dừng theo
   const awake = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
-    reader = await createReader({
-      // Bản WebGPU tốn thêm khoảng 200 MB bộ nhớ và quá cỡ tệp Cloudflare nhận
-      providers: 'wasm',
-      loadModel: (m) => modelBytes(omr.list.models.find((x) => x.name === m.name)!, c, (n) => { done += n; say(text, done / total); }, signal),
-      onProgress: (p) => { if (p.step === 'pages') say(p.done < pages.length ? `Đang đọc trang ${p.done + 1}/${pages.length}` : 'Sắp xong', p.done / pages.length); },
-    });
-    say(`Đang đọc trang 1/${pages.length}`, 0); return await reader.read(pages, { signal });
+    const held = new Map<string, Blob>(); await download(omr.list, c, held, (n) => { done += n; say(text, Math.min(1, done / total)); }, signal);
+    const read = async (threads?: number) => {
+      reader = await createReader({
+        // Bản WebGPU tốn thêm khoảng 200 MB bộ nhớ và quá cỡ tệp Cloudflare nhận
+        providers: 'wasm', threads,
+        // Mở từng mô hình lúc cần rồi bỏ ngay, để hai mô hình lớn không cùng nằm trong bộ nhớ
+        lazy: true, loadModel: (m) => modelBytes(omr.list.models.find((x) => x.name === m.name)!, c, held),
+        onProgress: (p) => { if (p.step === 'pages') say(p.done < pages.length ? `Đang đọc trang ${p.done + 1}/${pages.length}` : 'Sắp xong', p.done / pages.length); },
+      });
+      say(`Đang đọc trang 1/${pages.length}`, 0); return await reader.read(pages, { signal });
+    };
+    try { return await read(); } catch (e) {
+      if (!(e instanceof ReadError && e.kind === 'memory')) throw e;
+      // Thiếu bộ nhớ: bỏ hẳn lần trước rồi đọc lại bằng một luồng, chậm hơn nhưng nhẹ hơn
+      (reader as Reader | null)?.close(); return await read(1);
+    }
   } catch (e) {
     if (signal.aborted) throw e;
     if (!(e instanceof ReadError)) throw e instanceof TypeError ? new Error('Mất mạng khi đang tải bộ đọc bản nhạc. Phần đã tải được giữ lại, hãy thử lại.', { cause: e }) : e;
     throw new Error({
       'no-music': 'Không thấy khuông nhạc nào trong ảnh. Hãy chụp thẳng, đủ sáng, thấy rõ dòng kẻ.', unreadable: 'Không mở được ảnh này.', 'too-large': 'Ảnh quá lớn.',
-      model: 'Bộ đọc bản nhạc không khởi động được. Hãy tải lại trang rồi thử lại.', memory: 'Máy không đủ bộ nhớ để đọc. Hãy đóng các tab khác và đọc từng trang một.',
+      model: 'Bộ đọc bản nhạc không khởi động được. Hãy tải lại trang rồi thử lại.', memory: 'Máy không đủ bộ nhớ để đọc. Hãy đóng tab và app khác rồi đọc từng trang một.',
     }[e.kind], { cause: e });
-  } finally { mark(false); reader?.close(); void awake?.release(); }
+  } finally { mark(false); (reader as Reader | null)?.close(); void awake?.release(); }
 }
 /** homr cho biết mỗi dòng nhạc nằm đâu và bắt đầu từ ô nào, không cho biết chỗ từng ô; nên mỗi ô trỏ tới cả dòng. */
 export function linesToInfo(r: Pick<ReadResult, 'layout'>, sizes: { w: number; h: number }[], count: number): { info: ScanInfo; map: (ScanMeasure | null)[] } {

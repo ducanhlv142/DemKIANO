@@ -13,6 +13,13 @@ export interface ReaderOptions {
     onProgress?(progress: Progress): void;
     /** 'auto' uses WebGPU for segmentation and the encoder where there is a graphics card; 'wasm' never does. */
     providers?: Providers;
+    /**
+     * Asks for each model when a page needs it and lets go of it after, so that the big ones are never in memory
+     * together. loadModel is then called once a page for each model, and should answer from the page's own storage.
+     */
+    lazy?: boolean;
+    /** At most this many threads; fewer take less memory and more time. */
+    threads?: number;
     /** Where the PDF.js assets of homr-web (dist/pdfjs) are served, ending in a slash. */
     assets?: string | URL;
     /** Adds the seconds each stage of each page took to the results, for measuring. */

@@ -57,7 +57,7 @@ class Session {
 }
 const CLOSED = 'The reader is closed';
 export async function createReader(options, startWorker = defaultWorker) {
-    const { loadModel, onProgress, providers = 'auto', timings = false } = options;
+    const { loadModel, onProgress, providers = 'auto', timings = false, lazy = false, threads } = options;
     // Kept apart from new URL(): bundlers would take a folder there for a file to bundle.
     const here = import.meta.url;
     const assets = String(options.assets ?? new URL('./pdfjs/', here));
@@ -71,7 +71,23 @@ export async function createReader(options, startWorker = defaultWorker) {
         const stop = () => starting.fail(signal?.reason ?? new DOMException('The read was stopped', 'AbortError'));
         signal?.addEventListener('abort', stop, { once: true });
         try {
-            starting.worker.postMessage({ type: 'init', providers, assets, timings });
+            starting.worker.postMessage({ type: 'init', providers, assets, timings, threads });
+            if (lazy) {
+                starting.worker.addEventListener('message', async ({ data }) => {
+                    const model = data.type === 'need' && MODELS.find((m) => m.name === data.name);
+                    if (!model)
+                        return;
+                    try {
+                        const bytes = ownBuffer(await loadModel(model));
+                        starting.worker.postMessage({ type: 'model', name: model.name, sha256: model.sha256, bytes }, [bytes]);
+                    }
+                    catch (error) {
+                        starting.fail(new ReadError('model', error.message));
+                    }
+                });
+                starting.worker.postMessage({ type: 'lazy' });
+                return starting;
+            }
             for (const [index, model] of MODELS.entries()) {
                 const bytes = ownBuffer(await loadModel(model));
                 await starting.exchange(() => starting.worker.postMessage({ type: 'model', name: model.name, sha256: model.sha256, bytes }, [bytes]), (data, done, fail) => {

@@ -32,7 +32,7 @@ npm run build:mot-tep  # bản một tệp: dist-single/index.html
 
 ### Đọc ảnh và PDF bản in
 
-Trên trang công khai, app đọc ngay trong trình duyệt bằng [homr](https://github.com/liebharc/homr) (bản [homr-web](https://github.com/claudiamatosa/homr-web)): không cần máy tính, bản nhạc không rời thiết bị, đọc lại được khi mất mạng. Lần đầu tải khoảng 175 MB, mỗi trang mất chừng nửa phút đến hai phút và cần khoảng 1 GB bộ nhớ. Chưa đọc được trống và TAB; chưa thử trên iPhone thật.
+Trên trang công khai, app đọc ngay trong trình duyệt bằng [homr](https://github.com/liebharc/homr) (bản [homr-web](https://github.com/claudiamatosa/homr-web)): không cần máy tính, bản nhạc không rời thiết bị, đọc lại được khi mất mạng. Lần đầu tải khoảng 175 MB, mỗi trang mất chừng nửa phút đến một phút rưỡi và cần khoảng 0,8 GB bộ nhớ trống (RAM, không phải ổ đĩa). Chưa đọc được trống và TAB; chưa thử trên iPhone thật.
 
 Bản chạy trên máy tính dùng Audiveris; mọi việc cũng chạy trên máy đó, không có ảnh nào gửi lên mạng. Trên Windows, `DemKIANO.bat` đã lo sẵn. Trên macOS hoặc Linux, tự cài [Audiveris 5.11.0](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) rồi chạy `npm run build; npm run anh`. Trong app: Bài nhạc → **Mở ảnh hoặc PDF bản in**.
 

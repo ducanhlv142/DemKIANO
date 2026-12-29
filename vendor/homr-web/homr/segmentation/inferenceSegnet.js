@@ -20,6 +20,17 @@ function extractPatch(image, y, x, size, out, at) {
             out[at + 2 * plane + p] = v;
         }
 }
+/** The gray of a tile that lies on the page and has one gray all over, or null. */
+function grayOf(image, y, x, size) {
+    if (y < 0 || x < 0)
+        return null;
+    const gray = image.data[y * image.width + x];
+    for (let yy = y; yy < y + size; yy++)
+        for (let p = yy * image.width + x, end = p + size; p < end; p++)
+            if (image.data[p] !== gray)
+                return null;
+    return gray;
+}
 /** The class with the highest score for each pixel of each tile, the first on ties, as np.argmax. */
 function argmax(output, tile, size) {
     const classes = output.dims[1];
@@ -82,6 +93,8 @@ export async function extract(image, session, { stepSize = -1, fp16 = false } = 
     const plane = 3 * size * size;
     const patches = [];
     let batch = [];
+    /** The classes of tiles of one gray all over, by that gray: margins and the empty end of a page, read once. */
+    const plain = new Map();
     const runBatch = async () => {
         const input = new Float32Array(batch.length * plane);
         for (const [i, [y, x]] of batch.entries())
@@ -97,9 +110,18 @@ export async function extract(image, session, { stepSize = -1, fp16 = false } = 
     for (let yLoop = 0; yLoop < Math.max(h, size); yLoop += step) {
         const y = Math.min(yLoop, h - size);
         for (let xLoop = 0; xLoop < Math.max(w, size); xLoop += step) {
-            batch.push([y, Math.min(xLoop, w - size)]);
+            const x = Math.min(xLoop, w - size);
+            const gray = BATCH_SIZE === 1 ? grayOf(image, y, x, size) : null;
+            const known = gray === null ? undefined : plain.get(gray);
+            if (known) {
+                patches.push(known);
+                continue;
+            }
+            batch.push([y, x]);
             if (batch.length === BATCH_SIZE)
                 await runBatch();
+            if (gray !== null)
+                plain.set(gray, patches[patches.length - 1]);
         }
     }
     if (batch.length)
