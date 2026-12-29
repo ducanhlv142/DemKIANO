@@ -1,6 +1,6 @@
 # Tiến độ (28/12/2026)
 
-Phiên bản 1.0.0 theo đặc tả V3. Bảng trạng thái từng tính năng nằm trong README.
+Phiên bản 1.0.0 theo đặc tả V3. Bảng trạng thái từng tính năng nằm trong [docs/TINH-NANG.md](docs/TINH-NANG.md).
 
 ## Kết quả kiểm thử gần nhất
 Môi trường: Linux, Node 22, Chrome 159 không màn hình. `npm run check` đạt: typecheck, lint, 88/88 unit, 54/54 Playwright (20 đo âm thanh, 26 luồng trình duyệt và đọc ảnh, 8 luồng ngoại tuyến và cập nhật). WebKit không tải được trong môi trường này nên chưa thử.
