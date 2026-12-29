@@ -10,4 +10,4 @@ export const SAMPLES = [
   { id: 'nhip-6-8', name: 'Thuyền nhịp sáu tám', about: 'Giọng hát, 6/8, hai phách lớn' },
   { id: 'tiet-tau-tong-hop', name: 'Tiết tấu tổng hợp', about: 'Lấy đà, chùm ba, đảo phách, nối, nhắc lại, đổi tempo' },
   { id: 'trong-co-ban', name: 'Trống cơ bản', about: 'Tiết tấu, không có cao độ' },
-].map((s) => ({ ...s, xml: get(s.id) }));
+].map((s) => { const xml = get(s.id), n = (t: string) => new RegExp(`<${t}>(\\d+)`).exec(xml)?.[1] ?? '4'; return { ...s, xml, /** Số chỉ nhịp đầu bài, hiện ở danh sách */ meter: [n('beats'), n('beat-type')] as const }; });

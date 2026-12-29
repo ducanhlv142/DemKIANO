@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../icons';
 import { drawRotated, FULL, type ScanPage } from './pages';
 
 /** Xoay, chỉnh nghiêng và cắt một trang. */
-export function PagePrep({ page, onChange }: { page: ScanPage; onChange(p: Partial<ScanPage>): void }) {
+export function PagePrep({ page, onChange, onRemove }: { page: ScanPage; onChange(p: Partial<ScanPage>): void; onRemove(): void }) {
   const box = useRef<HTMLDivElement>(null), view = useRef<HTMLCanvasElement>(null);
   const [tilt, setTilt] = useState(page.tilt);
   const { quarter, blob } = page;
@@ -32,10 +33,11 @@ export function PagePrep({ page, onChange }: { page: ScanPage; onChange(p: Parti
         <button key={h} type="button" className="handle" aria-label={`${n} vùng cắt`} style={{ left: pc(x), top: pc(y) }} onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={drag(h)} onKeyDown={key(h)} />)}
     </div></div>
     <div className="preptools">
-      <button type="button" onClick={() => onChange({ quarter: ((quarter + 3) % 4) as ScanPage['quarter'], crop: FULL })}>Xoay trái</button>
-      <button type="button" onClick={() => onChange({ quarter: ((quarter + 1) % 4) as ScanPage['quarter'], crop: FULL })}>Xoay phải</button>
-      <label>Chỉnh nghiêng {tilt.toLocaleString('vi')}°<input type="range" min="-10" max="10" step="0.1" value={tilt} onChange={(e) => setTilt(Number(e.target.value))} onPointerUp={() => onChange({ tilt })} onKeyUp={() => onChange({ tilt })} onBlur={() => onChange({ tilt })} /></label>
-      <button type="button" onClick={() => { setTilt(0); onChange({ crop: FULL, tilt: 0 }); }}>Bỏ cắt</button>
+      <button type="button" onClick={() => onChange({ quarter: ((quarter + 3) % 4) as ScanPage['quarter'], crop: FULL })} className="round" aria-label="Xoay trái"><Icon n="rotl" /></button>
+      <button type="button" onClick={() => onChange({ quarter: ((quarter + 1) % 4) as ScanPage['quarter'], crop: FULL })} className="round" aria-label="Xoay phải"><Icon n="rotr" /></button>
+      <label><span>Chỉnh nghiêng<em>{tilt.toLocaleString('vi')}°</em></span><input type="range" style={{ '--v': `${(tilt + 10) * 5}%` } as React.CSSProperties} min="-10" max="10" step="0.1" value={tilt} onChange={(e) => setTilt(Number(e.target.value))} onPointerUp={() => onChange({ tilt })} onKeyUp={() => onChange({ tilt })} onBlur={() => onChange({ tilt })} /></label>
+      <button type="button" className="round" aria-label="Bỏ cắt và chỉnh nghiêng" onClick={() => { setTilt(0); onChange({ crop: FULL, tilt: 0 }); }}><Icon n="undo" /></button>
+      <button type="button" className="round" aria-label="Bỏ trang này" onClick={onRemove}><Icon n="trash" /></button>
     </div>
   </div>;
 }

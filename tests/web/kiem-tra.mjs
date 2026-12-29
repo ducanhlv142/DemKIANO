@@ -32,7 +32,7 @@ const open = async (offline) => {
 };
 const errs = [], level = (p) => p.evaluate(() => { if (!window.an) return 0; const x = new Float32Array(window.an.fftSize); window.an.getFloatTimeDomainData(x); return Math.max(...x.map(Math.abs)); });
 const loud = (p) => expect.poll(() => level(p), { timeout: 15_000 }).toBeGreaterThan(0.03);
-const tryNow = async (p) => { await p.getByRole('button', { name: /^Tập thử ngay/ }).click(); await expect(p.locator('[data-h=turn]')).toHaveText('NGHE MẪU', { timeout: 15_000 }); await loud(p); };
+const tryNow = async (p) => { await p.getByRole('button', { name: /^Tập thử ngay/ }).click(); await expect(p.locator('[data-h=turn]')).toHaveText('Nghe mẫu', { timeout: 15_000 }); await loud(p); };
 let { c, p } = await open();
 await p.goto(U); await expect(p.getByTestId('offline').first()).toContainText('Sẵn sàng tập ngoại tuyến', { timeout: 60_000 }); ok('mở trang và tải đủ bộ ngoại tuyến'); await p.reload();
 await p.screenshot({ path: 'test-results/trang-chinh.png' }); await tryNow(p); ok('Tập thử ngay: có đếm và có tiếng'); await p.screenshot({ path: 'test-results/dang-tap.png' });

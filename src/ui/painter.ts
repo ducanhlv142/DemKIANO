@@ -6,7 +6,7 @@ import type { PerfNote } from '../playback/performance';
 import { noteKey, xAt, type Layout } from './scoreLayout';
 
 const set = (el: Element | null, v: string) => { if (el && el.textContent !== v) el.textContent = v; };
-const LABEL = { count: 'ĐẾM LẤY ĐÀ', demo: 'NGHE MẪU', play: 'ĐẾN BẠN CHƠI' } as const;
+const LABEL = { count: 'Đếm lấy đà', demo: 'Nghe mẫu', play: 'Đến bạn chơi' } as const;
 
 /** Tên hiển thị của các nốt vào cùng lúc trong phần tập. */
 function chordName(ns: PerfNote[], s: Session): string {
@@ -52,7 +52,7 @@ export class Painter {
     if (stage && id !== this.beatAt) { this.beatAt = id; if (id) { stage.dataset.beat = stage.dataset.beat === 'a' ? 'b' : 'a'; stage.dataset.one = String(beat.n === 1); } else delete stage.dataset.beat; }
     // --- lượt ---
     mark('kind', seg?.kind ?? 'idle');
-    this.say(q('turn'), !seg ? 'SẴN SÀNG' : s.cfg.mode === 'steady' && seg.kind === 'play' ? 'CHƠI CÙNG' : LABEL[seg.kind]);
+    this.say(q('turn'), !seg ? 'Sẵn sàng' : s.cfg.mode === 'steady' && seg.kind === 'play' ? 'Chơi cùng' : LABEL[seg.kind]);
     set(q('next'), !seg ? '' : seg.next ? `Kế tiếp: ${seg.next === 'demo' ? 'nghe mẫu' : s.cfg.mode === 'steady' ? (seg.kind === 'count' ? 'vào nhạc' : 'lặp lại') : seg.kind === 'play' ? 'bạn chơi lại' : 'đến bạn chơi'}` : 'Lượt cuối');
     // --- nốt ---
     const mine = s.practice;
@@ -75,7 +75,7 @@ export class Painter {
       main = chordName(now, s); const n = now[0];
       if (n) { hold = 1 - (t - n.t) / n.d; const k = until(Math.max(...now.map((x) => x.t + x.d))); sub = `Ngân còn ${k} phách`; }
     }
-    this.say(q('main'), main); set(q('sub'), sub);
+    this.say(q('main'), main); set(q('sub'), sub); mark('long', String(main.length > 11));
     mark('state', state);
     q('hold')!.style.transform = `scaleX(${hold})`;
     set(q('then'), rest || seg?.kind === 'count' || !seg ? '' : next.length ? `Tới: ${chordName(next, s)}` : wrap.length ? `Đầu đoạn: ${chordName(wrap, s)}` : '');
@@ -88,10 +88,14 @@ export class Painter {
       const nx = hs.find((h) => (h.measure > pm.index && h.measure <= s.cfg.to) || (h.measure === pm.index && num(h.at) > at + 1e-6));
       let when = '';
       if (nx && music) { const m2 = perf.measures.find((m) => m.t >= pm.t && m.index === nx.measure); if (m2) when = ` sau ${until(secAt(s, num(m2.start) + num(nx.at)))} phách`; }
-      set(q('chord'), `Hợp âm ${cur?.name ?? '–'}${nx ? ` → ${nx.name}${when}` : ''}`);
+      set(q('chord'), nx ? `${cur?.name ?? '–'} → ${nx.name}${when}` : `Hợp âm ${cur?.name ?? '–'}`);
     } else set(q('chord'), '');
     set(q('bar'), pm ? `Ô ${s.score.measures[pm.index]!.number}${pm.repeated ? ` (lần ${pm.occ})` : ''}` : '');
     set(q('bpm'), `${Math.round(scale * 100)}%`);
+    // --- vạch tiến độ trong đoạn: mỗi ô chiếm một phần bằng nhau, đúng như nhìn trên bản nhạc ---
+    const { from, to } = s.cfg, at = music && pm ? Math.min(0.999, Math.max(0, (t - pm.t) / pm.d)) : 0;
+    const go = String(music && pm ? Math.round(((pm.index - from + at) / (to - from + 1)) * 1e4) / 1e4 : 0), track = q('track');
+    if (track && track.dataset.drag === undefined && track.style.getPropertyValue('--x') !== go) { track.style.setProperty('--x', go); const i = track.querySelector('input'); if (i && pm && i.value !== String(pm.index)) i.value = String(pm.index); }
     this.paintScore(music ? t : null, seg?.kind ?? null, now, next.length ? next : wrap, s, pm?.index ?? s.cfg.from, beat.d);
   }
 

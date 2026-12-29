@@ -14,7 +14,7 @@ async function recognise(p: Page) { await toPractice(p); await p.getByRole('butt
 test('ảnh in vào thẳng màn hình tập, phát được cả bài, không phải duyệt', async ({ page: p }) => {
   const errs: string[] = []; p.on('pageerror', (e) => errs.push(e.message));
   await toPractice(p); await expect(p.getByTestId('scan-note')).toContainText('App tự sửa trường độ ở ô 1.'); await expect(p.getByTestId('scan-note')).toContainText('Máy bỏ sót 1 khuông nhạc');
-  await expect(p.getByTestId('range')).toContainText('Ô 0–5'); await expect(p.getByRole('button', { name: /Đô Rê/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(p.getByTestId('range')).toContainText('Ô 0–5'); await expect(p.getByTestId('sound')).not.toContainText('Không hát');
   await p.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'count', { timeout: 15_000 }); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'play', { timeout: 15_000 });
   await p.getByRole('button', { name: 'Tạm dừng' }).click(); await p.getByRole('button', { name: 'Đóng', exact: true }).click(); await expect(p.getByTestId('scan-note')).toHaveCount(0);
   // Tải lại trang vẫn còn bài
@@ -46,7 +46,7 @@ test('xem lại: sửa chùm ba, thêm ô bị sót rồi tập bằng bản đ�
   // Bản đã sửa thay bản cũ trong kho, không để lại hai bài
   await p.getByRole('button', { name: 'Bài nhạc' }).click(); await expect(p.locator('.songs.mine li')).toHaveCount(1); await expect(p.getByRole('button', { name: 'Xem và sửa bản máy đọc' })).toBeVisible();
   await p.reload(); await expect(p.getByTestId('range')).toContainText('Ô 0–6'); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await expect(p.getByRole('button', { name: /^Bài từ ảnh/ })).toBeVisible();
-  await p.getByRole('button', { name: 'Xóa Bài từ ảnh' }).click(); await p.getByRole('button', { name: 'Xóa Bài từ ảnh' }).click(); await expect(p.getByText('Bài đã lưu trên máy')).toHaveCount(0);
+  await p.getByRole('button', { name: 'Xóa Bài từ ảnh' }).click(); await p.getByRole('button', { name: 'Xóa thật Bài từ ảnh' }).click(); await expect(p.getByText('Bài của bạn')).toHaveCount(0);
   await expect(p.locator('.osmd svg').first()).toBeVisible(); expect(errs).toEqual([]);
 });
 test('sửa rồi hoàn tác trả về như cũ', async ({ page: p }) => {

@@ -5,6 +5,8 @@ import type { Levels } from '../audio/mixer';
 import { parseScore } from '../importer/parseScore';
 import { Session } from '../playback/session';
 import { hasOffline } from '../pwa/offline';
+import { Icon, PlayIcon } from './icons';
+import { Group, Sheet } from './kit';
 
 const L = (v: number) => ({ vol: v, mute: v === 0 });
 const levels = (guide: boolean): Levels => ({ click: L(guide ? 0.5 : 0), count: L(guide ? 0.85 : 0), sing: L(0.9), model: L(0), accomp: L(0) });
@@ -28,7 +30,7 @@ export async function labClip(bpm: number, id: VoiceId): Promise<AudioBuffer> {
 /** Nghe nhanh để so giọng: Đô Rê Mi Fa Sol La Si, không phách. */
 export const previewClip = (id: VoiceId) => renderOffline([session(SCALE, shiftFor(id, 71)).at(1)!], { scale: 1.8, voice: id, levels: levels(false) });
 
-export function VoiceLab({ pick, auto, onPick, onClose }: { pick: 'auto' | VoiceId; auto: VoiceId; onPick(v: 'auto' | VoiceId): void; onClose(): void }) {
+export function VoiceLab({ pick, auto, onPick, onClose, onBack, out }: { pick: 'auto' | VoiceId; auto: VoiceId; onPick(v: 'auto' | VoiceId): void; onClose(): void; onBack(): void; out: boolean }) {
   const [clip, setClip] = useState<{ url: string; name: string } | null>(null);
   const [busy, setBusy] = useState<string>(''), [playing, setPlaying] = useState<VoiceId | null>(null), [err, setErr] = useState('');
   const [have, setHave] = useState<Set<VoiceId>>(new Set());
@@ -49,21 +51,20 @@ export function VoiceLab({ pick, auto, onPick, onClose }: { pick: 'auto' | Voice
     try { setClip({ url: await url(`${used}-${bpm}`, () => labClip(bpm, used)), name: `xuong-am-${used}-${bpm}.wav` }); } catch (e) { setErr(`Chưa dựng được câu thử: ${e instanceof Error ? e.message : String(e)}.`); }
     setBusy('');
   };
-  return <aside className="panel" aria-label="Chọn giọng xướng âm">
-    <header><h2>Chọn giọng xướng âm</h2><button type="button" onClick={onClose}>Đóng</button></header>
-    <p className="hint">Bấm Nghe để so các giọng, rồi chọn giọng bạn thấy hợp. Giọng đã chọn dùng cho mọi bài.</p>
+  return <Sheet title="Chọn giọng xướng âm" kind="full" out={out} onClose={onClose} onBack={onBack}>
+    <p className="hint">Nghe thử rồi chọn giọng bạn thấy hợp. Giọng đã chọn dùng cho mọi bài.</p>
     <ul className="voices">
-      <li className={pick === 'auto' ? 'on' : ''}><div><b>Tự chọn theo bài</b><span>Nữ 1 hoặc Nam 1, tùy bài cao hay thấp. Bài này: {voiceOf(auto).name}</span></div><button type="button" aria-pressed={pick === 'auto'} onClick={() => onPick('auto')}>{pick === 'auto' ? 'Đang dùng' : 'Chọn'}</button></li>
+      <li className={pick === 'auto' ? 'on' : ''}><i className="tile"><Icon n="sing" /></i><div><b>Tự chọn theo bài</b><span>Nữ 1 hoặc Nam 1, tùy bài cao hay thấp. Bài này: {voiceOf(auto).name}</span></div><button type="button" className="use" aria-label="Chọn Tự chọn theo bài" aria-pressed={pick === 'auto'} onClick={() => onPick('auto')}>{pick === 'auto' ? <Icon n="check" /> : 'Chọn'}</button></li>
       {VOICES.map((v) => <li key={v.id} className={`${pick === v.id ? 'on' : ''} ${playing === v.id ? 'hear' : ''}`}>
+        <button type="button" className="round" aria-label={`${playing === v.id ? 'Dừng' : 'Nghe'} ${v.name}`} disabled={busy === v.id} onClick={() => void hear(v.id)}>{busy === v.id ? <i className="spin" /> : <PlayIcon on={playing === v.id} />}</button>
         <div><b>{v.name}</b><span>{v.about}</span><small>{v.core ? 'Có sẵn trong app' : have.has(v.id) ? 'Đã tải về máy' : `Tải khi nghe hoặc chọn, ${(v.bytes / 1e6).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`}</small></div>
-        <button type="button" aria-label={`${playing === v.id ? 'Dừng' : 'Nghe'} ${v.name}`} disabled={busy === v.id} onClick={() => void hear(v.id)}>{busy === v.id ? 'Đang tải' : playing === v.id ? 'Dừng' : 'Nghe'}</button>
-        <button type="button" aria-label={`Chọn ${v.name}`} aria-pressed={pick === v.id} onClick={() => onPick(v.id)}>{pick === v.id ? 'Đang dùng' : 'Chọn'}</button></li>)}
+        <button type="button" className="use" aria-label={`Chọn ${v.name}`} aria-pressed={pick === v.id} onClick={() => onPick(v.id)}>{pick === v.id ? <Icon n="check" /> : 'Chọn'}</button></li>)}
     </ul>
-    {err && <p role="alert">{err}</p>}
-    <h3>Nghe kỹ {voiceOf(used).name}</h3>
-    <p className="hint">Cùng một câu có nốt rời, nốt ngân qua ô, hai nốt trùng và khoảng nghỉ. Đổi tốc độ thì cao độ phải giữ nguyên.</p>
-    <div className="pair">{[60, 120].map((b) => <button key={b} type="button" className="wide" disabled={busy === 'cau'} onClick={() => void phrase(b)}>Nghe ở {b}</button>)}</div>
-    {clip && <><audio src={clip.url} controls autoPlay /><a href={clip.url} download={clip.name}>Tải {clip.name}</a></>}
-    <p className="hint">Đây là giọng tổng hợp bằng máy (Supertonic 3), không phải ca sĩ thật. Mỗi âm tiết được tách phụ âm, nguyên âm và âm cuối rồi dựng lại ở từng cao độ.</p>
-  </aside>;
+    {err && <p className="alert" role="alert">{err}</p>}
+    <Group title={`Nghe kỹ ${voiceOf(used).name}`} note="Một câu có nốt rời, nốt ngân qua ô, hai nốt trùng và khoảng nghỉ. Đổi tốc độ thì cao độ phải giữ nguyên.">
+      <div className="row two">{[60, 120].map((b) => <button key={b} type="button" className="btn" disabled={busy === 'cau'} onClick={() => void phrase(b)}>Nghe ở {b}</button>)}</div>
+      {clip && <div className="row col"><audio src={clip.url} controls autoPlay /><a href={clip.url} download={clip.name}>Tải tệp tiếng</a></div>}
+    </Group>
+    <p className="hint">Đây là giọng tổng hợp bằng máy (Supertonic 3), không phải ca sĩ thật.</p>
+  </Sheet>;
 }

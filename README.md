@@ -55,10 +55,10 @@ npm run e2e
 ## Tự kiểm tra trong 3 phút
 
 1. **Một dòng (1 phút).** Mở app, bấm **Tập thử ngay**. App mở bài *Gió qua đồi*, ô 9–12. Bạn sẽ nghe một ô đếm, một lượt mẫu có giọng hát, một ô đếm nữa, rồi tới lượt mình. Trong ô 10–11 phách vẫn gõ, dải trên cùng đếm lùi số phách và hiện nốt vào lại (Rê5), sang ô 11 dải đổi vàng "Chuẩn bị". Lượt mới tự bắt đầu, không phải chạm máy.
-2. **Hai khuông (1 phút).** Bài nhạc → *Hai khuông trò chuyện*. Tùy chỉnh → Khuông → *Khuông trên*, chế độ Mẫu rồi tập. Tới lượt bạn, chỉ còn khuông dưới làm đệm.
-3. **Tiết tấu (1 phút).** Bài nhạc → *Trống cơ bản*. Giọng đếm suốt đoạn, không có Đô Rê Mi. Sau đó thử *Thuyền nhịp sáu tám*: hai phách lớn mỗi ô; bật "Gõ chia phách" để nghe ba móc đơn.
+2. **Hai khuông (1 phút).** Chạm tên bài → *Hai khuông trò chuyện*. Tùy chỉnh → Phần tập → Khuông → *Khuông trên*, rồi Cách tập → *Mẫu rồi tập*. Tới lượt bạn, chỉ còn khuông dưới làm đệm.
+3. **Tiết tấu (1 phút).** Chạm tên bài → *Trống cơ bản*. Giọng đếm suốt đoạn, không có Đô Rê Mi. Sau đó thử *Thuyền nhịp sáu tám*: hai phách lớn mỗi ô; bật Cách tập → "Gõ chia đôi phách" để nghe ba móc đơn.
 
-Muốn so và chọn giọng: Bài nhạc → *Chọn và nghe thử giọng xướng âm*, hoặc mở các tệp trong `clips/`.
+Muốn so và chọn giọng: Âm thanh → *Giọng xướng âm*, hoặc mở các tệp trong `clips/`.
 
 ## Trạng thái tính năng
 
@@ -74,6 +74,7 @@ Muốn so và chọn giọng: Bài nhạc → *Chọn và nghe thử giọng xư
 | Piano hai khuông, guitar hợp âm, clarinet chuyển âm, trống | Đã kiểm chứng với bài mẫu |
 | Ukulele | Thử nghiệm: dùng chung luồng guitar, chưa có bài thử riêng |
 | Dấu nhắc lại đơn, chùm ba, chấm dôi, nối, luyến, lấy đà, đổi tempo | Đã kiểm chứng |
+| Thanh điều khiển gọn: nút Phát và bốn mục Đoạn, Tốc độ, Cách tập, Âm thanh; mỗi mục mở một bảng, vẫn bấm Phát được khi bảng đang mở; vạch tiến độ kéo được | Đã kiểm chứng trên Chrome giả lập điện thoại, máy tính bảng, máy tính; chưa thử iPhone thật |
 | Sáu sân khấu có chuyển động, đổi được khi đang phát, nhớ lựa chọn; chế độ chuyển động nhẹ | Đã kiểm chứng |
 | Lưu bài trên máy, tập tiếp đúng chỗ dừng, xóa một bài hoặc tất cả | Đã kiểm chứng |
 | Tập khi mất mạng, báo phần tải thiếu, cập nhật không ngắt nhịp | Đã kiểm chứng trên Chrome máy tính |
@@ -102,4 +103,4 @@ Muốn so và chọn giọng: Bài nhạc → *Chọn và nghe thử giọng xư
 
 ## Giấy phép thành phần
 
-`vendor/homr-web` là phần mềm của người khác, giấy phép AGPL-3.0 kèm phép dùng trong app, nguồn và mô hình ghi ở [vendor/homr-web/NGUON.md](vendor/homr-web/NGUON.md); ONNX Runtime Web (MIT), OpenCV.js (Apache-2.0). Mã nguồn dùng React, Vite, fflate (MIT), Workbox (MIT), OpenSheetMusicDisplay (BSD-3-Clause), PDF.js (Apache-2.0). Phông chữ Yeseva One và Be Vietnam Pro (SIL OFL 1.1, giấy phép kèm trong `src/ui/stage/fonts`). Logo KUVKO lấy từ kho kuvko-brand v1.1.0. Audiveris (AGPL-3.0) do người dùng tự cài, chạy thành tiến trình riêng và không nằm trong gói này; nếu sau này muốn phát hành kèm Audiveris thì phải tuân thủ AGPL cho phần đó. Các bài mẫu tự viết, CC0. Nguồn giọng: `src/voice/NGUON-GIONG.md`.
+`vendor/homr-web` là phần mềm của người khác, giấy phép AGPL-3.0 kèm phép dùng trong app, nguồn và mô hình ghi ở [vendor/homr-web/NGUON.md](vendor/homr-web/NGUON.md); ONNX Runtime Web (MIT), OpenCV.js (Apache-2.0). Mã nguồn dùng React, Vite, fflate (MIT), Workbox (MIT), OpenSheetMusicDisplay (BSD-3-Clause), PDF.js (Apache-2.0). Phông chữ Lora và Be Vietnam Pro (SIL OFL 1.1, giấy phép kèm trong `src/ui/stage/fonts`). Logo KUVKO lấy từ kho kuvko-brand v1.1.0. Audiveris (AGPL-3.0) do người dùng tự cài, chạy thành tiến trình riêng và không nằm trong gói này; nếu sau này muốn phát hành kèm Audiveris thì phải tuân thủ AGPL cho phần đó. Các bài mẫu tự viết, CC0. Nguồn giọng: `src/voice/NGUON-GIONG.md`.

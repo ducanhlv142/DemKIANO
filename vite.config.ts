@@ -20,7 +20,7 @@ const pwa = () => VitePWA({
   strategies: 'injectManifest', srcDir: 'src/pwa', filename: 'sw.ts', injectRegister: false, includeManifestIcons: false, manifestFilename: 'manifest.webmanifest',
   manifest: {
     id: '/', name: 'DemKIANO', short_name: 'DemKIANO', description: 'Trợ lý bắt nhịp và xướng âm', lang: 'vi', dir: 'ltr', start_url: './', scope: './', display: 'standalone',
-    background_color: '#330812', theme_color: '#4a0718', categories: ['music', 'education'],
+    background_color: '#26070e', theme_color: '#26070e', categories: ['music', 'education'],
     icons: [{ src: 'brand/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'brand/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'brand/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
   },
   injectManifest: {
