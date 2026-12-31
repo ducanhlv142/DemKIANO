@@ -27,15 +27,15 @@ export function RangeSheet({ score, cfg, setCfg, onTap }: { score: Score; cfg: P
   </>;
 }
 
-const PRESETS = [0.5, 0.6, 0.75, 0.9, 1];
+const PRESETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 /** Tốc độ: số lớn ở giữa, thanh kéo và các mức hay dùng. `base`: số phách mỗi phút của bản nhạc. */
 export function TempoSheet({ unit, base, scale, setScale }: { unit: string; base: number; scale: number; setScale(f: (x: number) => number): void }) {
   const bpm = Math.round(base * scale), lo = Math.ceil(base * SPEED.min), hi = Math.floor(base * SPEED.max);
   return <>
     <Stepper big label="Số phách mỗi phút" value={bpm} min={lo} max={hi} set={(v) => setScale(() => v / base)} less="Chậm hơn" more="Nhanh hơn"><i className="unit"><NoteGlyph unit={unit} /></i></Stepper>
-    <p className="under">{Math.round(scale * 100)}% tốc độ bản nhạc</p>
+    <p className="under">{Math.abs(scale - 1) < 0.005 ? '1x, đúng tốc độ bản nhạc' : `${+scale.toFixed(2)}x tốc độ bản nhạc`}</p>
     <Slider label="Kéo tốc độ" value={bpm} min={lo} max={hi} step={1} set={(v) => setScale(() => v / base)} />
-    <div className="chipsrow" role="group" aria-label="Mức hay dùng">{PRESETS.map((p) => <button key={p} type="button" aria-pressed={Math.abs(scale - p) < 0.005} onClick={() => setScale(() => p)}>{p === 1 ? 'Gốc' : `${p * 100}%`}</button>)}</div>
+    <div className="chipsrow four" role="group" aria-label="Mức tốc độ">{PRESETS.map((p) => <button key={p} type="button" aria-pressed={Math.abs(scale - p) < 0.005} onClick={() => setScale(() => p)}>{`${p}x`}</button>)}</div>
   </>;
 }
 

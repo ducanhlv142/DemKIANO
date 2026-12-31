@@ -110,6 +110,7 @@ for (const [n, width, height] of [['điện thoại ngang', 844, 390], ['điện
     await page.setViewportSize({ width, height }); await page.goto('/#tap'); await openSample(page, 'Gió qua đồi'); await play(page); await expect(page.locator('.overlay .now').first()).toBeInViewport({ timeout: 9000 });
     for (const b of ['Tạm dừng', 'Về đầu đoạn A', 'Tùy chỉnh', 'Bài nhạc: Gió qua đồi', 'Lặp']) await expect(page.getByRole('button', { name: b, exact: true })).toBeInViewport({ ratio: 0.95 });
     for (const k of ['range', 'tempo', 'mode', 'sound']) await expect(page.getByTestId(k)).toBeInViewport({ ratio: 0.95 });
+    expect(await page.locator('.key b').evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]); // chữ trên thanh dưới không bị cắt
     const s = (await page.getByTestId('score').boundingBox())!; expect(s.height / height).toBeGreaterThan(0.6);
     // Bảng nào cũng nằm gọn trong màn hình và không che nút Phát
     for (const k of ['range', 'tempo', 'mode', 'sound']) { await page.getByTestId(k).click(); await expect(page.locator('.sheet')).toBeInViewport({ ratio: 0.99 }); await expect(page.getByTestId(k)).toHaveAttribute('aria-expanded', 'true'); await page.getByRole('button', { name: 'Tạm dừng' }).click({ trial: true }); }
@@ -117,6 +118,20 @@ for (const [n, width, height] of [['điện thoại ngang', 844, 390], ['điện
   });
 test('bản một tệp mở bằng file:// chạy được', async ({ page }) => {
   await page.goto(`file://${process.cwd()}/dist-single/index.html#tap`); await play(page); await expect(hud(page, 'turn')).toHaveText('Chơi cùng', { timeout: 10_000 }); await expect(page.locator('.notes')).toHaveCount(0);
+});
+test('mức tốc độ 0.25x đến 2x: đổi ngay khi đang phát, nốt vẫn sáng đúng, còn sau khi tải lại', async ({ page }) => {
+  await page.goto('/#tap'); await openSample(page, 'Hai khuông trò chuyện'); await page.getByTestId('tempo').click();
+  const muc = page.getByRole('group', { name: 'Mức tốc độ' }), bpm = page.getByLabel('Số phách mỗi phút');
+  await expect(muc.getByRole('button')).toHaveText(['0.25x', '0.5x', '0.75x', '1x', '1.25x', '1.5x', '1.75x', '2x']);
+  await play(page); await expect(hud(page, 'turn')).toHaveText('Chơi cùng', { timeout: 8000 });
+  for (const [x, v] of [['0.25x', '20'], ['1.25x', '100'], ['2x', '160']] as const) {
+    await muc.getByRole('button', { name: x, exact: true }).click(); await expect(bpm).toHaveValue(v); await expect(page.getByRole('button', { name: 'Tạm dừng' })).toBeVisible();
+    await expect(muc.locator('[aria-pressed=true]')).toHaveText(x);
+  }
+  // 8 ô 4/4 ở 160 là 12 giây một lượt: vạch phải đi hết bài trong chừng đó
+  const at = () => page.locator('[data-h=track]').evaluate((e) => +getComputedStyle(e).getPropertyValue('--x')), a = await at(), t = Date.now();
+  await page.waitForTimeout(3000); const b = await at(), k = (Date.now() - t) / 1000; expect(((b - a + 1) % 1) * 12 / k).toBeGreaterThan(0.8); expect(((b - a + 1) % 1) * 12 / k).toBeLessThan(1.2);
+  await page.waitForTimeout(400); await page.reload(); await page.getByTestId('tempo').click(); await expect(bpm).toHaveValue('160');
 });
 test('đường phát trực tiếp có tiếng, dừng thì im, đổi tốc độ không vỡ', async ({ page }) => {
   await page.addInitScript(() => {

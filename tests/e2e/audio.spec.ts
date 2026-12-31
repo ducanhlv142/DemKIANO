@@ -46,6 +46,9 @@ for (const [bpm, scale] of [[60, 1], [120, 2]] as const) for (const voice of ['n
     // Hết trường độ thì phải tắt tiếng; hai ô nghỉ hoàn toàn im
     const rest = envelope(o.x, o.sr).slice(Math.round(4050 / scale), Math.round(11900 / scale)); expect(Math.max(...rest)).toBeLessThan(1e-4);
   });
+test('mức chậm nhất 0.25x và nhanh nhất 2x: đàn mẫu và giọng hát vẫn đúng cao độ, đúng mốc', async ({ page }) => {
+  for (const scale of [0.25, 2]) for (const layer of ['model', 'sing']) check(`Mức ${scale}x lớp ${layer}`, measure(await render(page, { sample: 'kiem-tra-nhip', layer, scale })));
+});
 test('đàn mẫu: La4 = 440 Hz và mốc vào', async ({ page }) => { check('Đàn mẫu', measure(await render(page, { sample: 'kiem-tra-nhip', layer: 'model' }))); });
 test('xướng âm qua nhiều bài: thăng giáng, ngân dài, 6/8, clarinet', async ({ page }) => {
   for (const sample of ['violin-ngan-dai', 'clarinet-si-giang', 'nhip-6-8', 'sao-vao-lai']) check(`Xướng âm ${sample}`, measure(await render(page, { sample, layer: 'sing' })));

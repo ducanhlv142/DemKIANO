@@ -125,6 +125,7 @@ small .glyph{height:1em;margin:0 .15em -.08em 0}
 .nw{white-space:nowrap}
 .under{margin:0 0 10px;text-align:center;color:var(--soft);font-size:var(--t-md);font-variant-numeric:tabular-nums}
 .chipsrow{display:flex;gap:8px;margin-top:14px}
+.chipsrow.four{display:grid;grid-template-columns:repeat(4,1fr)}
 .chipsrow button{flex:1;min-height:44px;border-radius:12px;background:var(--card);font-size:var(--t-md);font-variant-numeric:tabular-nums}
 .chipsrow [aria-pressed=true]{background:var(--tint);color:var(--gold);font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.row.two{margin:0}
