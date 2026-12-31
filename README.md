@@ -23,7 +23,7 @@ Có sẵn tệp nhạc từ MuseScore hay phần mềm khác thì chạm **Tệp
 ## Tập
 
 - **Đoạn:** chọn vài ô để tập đi tập lại.
-- **Tốc độ:** chậm lại khi bài khó.
+- **Tốc độ:** chọn từ 0.25x đến 2x, chậm lại khi bài khó, nhanh lên khi đã quen.
 - **Cách tập:** *Dẫn nhịp* để chơi cùng app từ đầu tới cuối, *Mẫu rồi tập* để nghe một lượt rồi tới mình.
 - **Âm thanh:** chỉnh to nhỏ hoặc tắt riêng từng tiếng, chọn một trong sáu giọng hát tên nốt.
 - **Tùy chỉnh** (góc trên bên phải): nhạc cụ, cỡ khuông nhạc, sáu kiểu sân khấu, bàn phím và pedal.

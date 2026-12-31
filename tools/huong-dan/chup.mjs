@@ -26,8 +26,8 @@ try {
     await key.phat.click(); await turn('Chơi cùng'); await W(1700);
     await shot('dangtap', { turn: h('turn'), note: h('main'), den: h('lamps'), dung: btn('Tạm dừng'), ve: key.ve, vach: h('track') });
     await btn('Tạm dừng').click(); await W(500); await shot('dung', { tiep: btn('Tiếp tục', { exact: true }), dau: key.dau });
-    await T('tempo').click(); await W(500); await shot('tocdo0'); await btn('75%').click(); await W(300);
-    await shot('tocdo', { cham: btn('Chậm hơn'), nhanh: btn('Nhanh hơn'), muc: btn('75%'), goc: btn('Gốc'), xong: btn('Xong') }); await btn('Gốc').click(); await btn('Xong').click(); await W(400);
+    await T('tempo').click(); await W(500); await shot('tocdo0'); await btn('0.75x').click(); await W(300);
+    await shot('tocdo', { cham: btn('Chậm hơn'), nhanh: btn('Nhanh hơn'), muc: btn('0.75x'), goc: btn('1x', { exact: true }), xong: btn('Xong') }); await btn('1x', { exact: true }).click(); await btn('Xong').click(); await W(400);
     await T('range').click(); await W(400); for (let i = 0; i < 12; i++) await btn('Lùi ô cuối').click(); await W(400);
     await shot('doan', { tu: p.getByRole('textbox', { name: 'Ô đầu' }), tubox: p.locator('.field').nth(0), denbox: p.locator('.field').nth(1), ca: btn('Tập cả bài'), xong: btn('Xong') });
     await btn('Xong').click(); await W(500); await shot('doanxong', { lap: key.lap, doan: T('range') });
