@@ -20,4 +20,13 @@ export function transposePitch(p: Pitch, diatonic: number, chromatic: number): P
 export function accidental(alter: number): string {
   return alter === 0 ? '' : alter === 1 ? '♯' : alter === -1 ? '♭' : alter === 2 ? '𝄪' : alter === -2 ? '𝄫' : alter > 0 ? '♯'.repeat(alter) : '♭'.repeat(-alter);
 }
+/** Bậc và số nửa cung từ Đô tới chủ âm. La, Si giáng, Si lấy ở dưới, như cách ghi quen của nhạc số. */
+export function tonicShift(fifths: number): { diatonic: number; chromatic: number } {
+  const up = ((fifths * 4) % 7 + 7) % 7, c = SEMI[STEPS[up]!] + Math.floor((fifths + 1) / 7);
+  return c >= 9 ? { diatonic: up - 7, chromatic: c - 12 } : { diatonic: up, chromatic: c };
+}
+/** Cao độ tính theo giọng của bài: chủ âm trưởng thành Đô, giọng thứ thì chủ âm thành La. */
+export function inKey(p: Pitch, fifths: number): Pitch { const t = tonicShift(fifths); return transposePitch(p, -t.diatonic, -t.chromatic); }
+/** Đô, Rê, Mi viết bằng số 1, 2, 3; chấm trên là cao hơn một quãng tám, chấm dưới là thấp hơn. */
+export const numberName = (p: Pitch) => `${accidental(p.alter)}${STEPS.indexOf(p.step) + 1}${(p.octave > 4 ? '\u0307' : '\u0323').repeat(Math.abs(p.octave - 4))}`;
 export const vnName = (p: Pitch, withOctave = true) => `${VN_NAME[p.step]}${accidental(p.alter)}${withOctave ? p.octave : ''}`;

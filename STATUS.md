@@ -55,6 +55,16 @@ Bài mẫu in ra 300 DPI rồi đọc lại, so từng nốt với bản gốc:
 - Thời gian đo cả luồng: 10–28 giây mỗi bài trên máy thử.
 - Dịch vụ local chỉ nghe ở 127.0.0.1, từ chối trang web lạ (kiểm Host, Origin, tiêu đề riêng); chế độ Wi-Fi cần mã trên địa chỉ.
 
+## Nhạc số (31/12/2026)
+- Bộ đọc tự viết trong `src/importer/nhacso`, chạy trong trình duyệt, 45 KB kèm mạng nhận chữ 23 KB; cách dạy lại ở `tools/nhac-so/README.md`.
+- Thước đo là tỉ lệ ô có tổng trường độ khớp số chỉ nhịp. Thước này không bắt được số bị đọc nhầm sang số khác, và bộ đọc cũng dùng nó để chọn giữa vài cách đọc, nên con số có phần lạc quan.
+  - 30 trang sách in rõ, 300 DPI: 754/786 ô (96%).
+  - 25 ảnh lấy trên mạng, gồm ảnh chụp điện thoại, ảnh nhỏ mờ: 812/941 ô (86%). Một ảnh có hình chìm không đọc được, một ảnh số khoanh tròn đọc sai gần hết.
+  - Trang tự soạn `tests/fixtures/omr/nhac-so.png`: đúng mọi số, dấu, nhịp, giọng, cả khi nghiêng và ngả màu.
+- 12 ảnh không phải nhạc số (bản khuông năm dòng, ảnh màn hình) đều không bị nhận nhầm.
+- Nhạc số được ghi thành giọng Đô trưởng kèm lệnh chuyển âm sang giọng in trên bản, nên 1 luôn là Đồ còn tiếng đàn vẫn đúng giọng.
+- Ảnh thử lấy trên mạng không nằm trong kho mã vì có bản quyền.
+
 ## Chưa xác minh
 - Ảnh chụp bằng điện thoại thật; chế độ Wi-Fi trên điện thoại thật.
 - Người dùng nghe bản trước thấy dính chữ. Giọng đã dựng lại, số đo ở `src/voice/NGUON-GIONG.md`; nốt móc kép vẫn khó nghe rõ, chờ nghe lại; cần chú ý Rê và Đô ở nốt cao của giọng nữ.

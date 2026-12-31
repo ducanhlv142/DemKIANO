@@ -7,8 +7,10 @@ import { matchMeasures, missedStaves, parseOmr } from '../../importer/omr';
 import { cancelJob, jobFile, omrStatus, pollJob, startJob, type OmrStatus } from './api';
 import { browserOmr, diedLastTime, linesToInfo, readInBrowser, type BrowserOmr } from './browser';
 import { Icon } from '../icons';
+import { jianpuToXml } from '../../importer/nhacso/toXml';
 import { PagePrep } from './PagePrep';
 import { finalPage, grayOf, readPages, type FinalPage, type ScanPage } from './pages';
+import { readNumbers } from './numbers';
 import type { ReviewInput } from './Review';
 
 type Stage = { k: 'pages' } | { k: 'run'; text: string; p: number } | { k: 'pick'; list: ReviewInput[] };
@@ -34,8 +36,14 @@ export function ScanFlow({ files, onUse, onClose }: { files: File[]; /** Nơi nh
     try {
       const fin: FinalPage[] = []; for (const p of pages) fin.push(await finalPage(p)); urls.current = fin;
       const name = (pages[0]?.name ?? '').replace(/, trang \d+$/, '').replace(/\.[a-z0-9]+$/i, '');
+      // Nhạc số hay nhạc nốt thì app tự nhận ra. Bộ đọc nhạc số hỏng cũng không cản việc đọc nhạc nốt.
+      const h = (halt.current = new AbortController()), show = (text: string, p: number) => { if (alive.current && !h.signal.aborted) setStage({ k: 'run', text, p }); };
+      const so = await readNumbers(fin, show, h.signal).catch((e: unknown) => { if (h.signal.aborted || !canStaff) throw e; return null; });
+      if (!alive.current || h.signal.aborted) return;
+      if (so) { const list = so.map((p) => p ?? { rows: [], head: { tonic: null, time: null, tempo: null }, size: 0 }), r = jianpuToXml(list, name, fin); hand({ xml: r.xml, title: name, map: r.map, info: r.info, pages: fin, missed: [], lost: [] }); return; }
+      if (!canStaff) throw new Error('App không thấy nhạc số trong ảnh này. Nhạc nốt trên khuông năm dòng thì cần bộ đọc nói ở bên dưới. Nếu đúng là nhạc số, hãy chụp thẳng, đủ sáng và thấy rõ các con số.');
       if (own) {
-        const h = (halt.current = new AbortController()), r = await readInBrowser(own, fin.map((f) => f.blob), (text, p) => { if (alive.current && !h.signal.aborted) setStage({ k: 'run', text, p }); }, h.signal);
+        const r = await readInBrowser(own, fin.map((f) => f.blob), show, h.signal);
         if (!alive.current || h.signal.aborted) return;
         const m = linesToInfo(r, fin, numbers(r.musicXml).length), missed: ReviewInput['missed'] = [];
         // homr chỉ cho biết chỗ của khuông trên cùng mỗi dòng, nên chỉ dò được khuông bị sót ở trang một khuông mỗi dòng
@@ -61,7 +69,7 @@ export function ScanFlow({ files, onUse, onClose }: { files: File[]; /** Nơi nh
   };
   const stop = () => { halt.current?.abort(); const id = job.current; job.current = null; if (id) void cancelJob(id); setStage({ k: 'pages' }); };
   const cur = pages[Math.min(at, pages.length - 1)];
-  const canRun = status !== 'wait' && (!!own || (!!status?.found && !status.tooOld));
+  const canStaff = status !== 'wait' && (!!own || (!!status?.found && !status.tooOld));
 
   return <div className="scan" role="dialog" aria-label="Nhập ảnh hoặc PDF">
     <div className="rtop"><button type="button" className="round" aria-label="Đóng" onClick={onClose}><Icon n="close" /></button><h2>Ảnh hoặc PDF</h2></div>
@@ -70,19 +78,19 @@ export function ScanFlow({ files, onUse, onClose }: { files: File[]; /** Nơi nh
     {stage.k === 'pick' && <div className="center"><p>Máy đọc được {stage.list.length} phần nhưng số bè hoặc số khuông khác nhau, nên app chưa nối thành một bài được. Chọn phần muốn tập:</p>{stage.list.map((x) => <button key={x.title} type="button" className="btn wide" onClick={() => hand(x)}>{x.title} ({x.map.length} ô)</button>)}</div>}
     {stage.k === 'pages' && <div className="pages">
       {own && died && <p className="gap" role="note">Lần trước trang bị tắt khi đang đọc, có thể vì máy hết bộ nhớ. Hãy đóng các tab khác và đọc từng trang một.</p>}
-      {own && own.need > 0 && <p className="gap" data-testid="modelsize">Lần đầu, app tải bộ đọc bản nhạc khoảng {Math.round(own.need / 1e6)} MB rồi giữ lại trên máy. Nên dùng Wi-Fi.</p>}
-      {status !== 'wait' && !canRun && <ServiceHelp status={status} onRetry={check} />}
+      {own && own.need > 0 && <p className="gap" data-testid="modelsize">Lần đầu, app tải bộ đọc bản nhạc khoảng {Math.round(own.need / 1e6)} MB rồi giữ lại trên máy. Nên dùng Wi-Fi. Nhạc số (1 2 3) không cần tải.</p>}
+      {status !== 'wait' && !canStaff && <ServiceHelp status={status} onRetry={check} />}
       {cur && <div className="ptabs">{pages.map((p, i) => <button key={p.id} type="button" className="chip" aria-pressed={p === cur} onClick={() => setAt(i)} title={p.name}>Trang {i + 1}</button>)}
         <button type="button" className="chip" onClick={() => pick.current?.click()}><Icon n="plus" />Thêm trang</button></div>}
       {cur ? <PagePrep key={cur.id} page={cur} onChange={(c) => setPages((x) => x.map((p) => (p.id === cur.id ? { ...p, ...c } : p)))} onRemove={() => { setPages(pages.filter((p) => p !== cur)); setAt(0); }} />
-        : <div className="center"><button type="button" className="dropbox" onClick={() => pick.current?.click()}><Icon n="photo" /><b>Chọn ảnh hoặc PDF</b><span>Bản nhạc in, chụp thẳng, đủ sáng và rõ nét</span></button><p className="hint">Chưa đọc được bản viết tay. {own ? 'Chưa đọc được trống và TAB.' : 'Trống và TAB thường sai nhiều.'} Đọc xong là tập được ngay; ô nào máy nghi sai, app sẽ báo để bạn xem nếu muốn.</p></div>}
-      {(cur || busy) && <div className="rfoot"><span role="status">{busy || `${pages.length} trang, khung sáng là phần sẽ đọc`}</span><button type="button" className="btn gold" disabled={!cur || !canRun || !!busy} onClick={() => void run()}>Nhận dạng {pages.length > 1 ? `${pages.length} trang` : ''}</button></div>}
+        : <div className="center"><button type="button" className="dropbox" onClick={() => pick.current?.click()}><Icon n="photo" /><b>Chọn ảnh hoặc PDF</b><span>Nhạc nốt hay nhạc số đều được, app tự nhận ra. Chụp thẳng, đủ sáng, rõ nét</span></button><p className="hint">Chưa đọc được bản viết tay. {own ? 'Chưa đọc được trống và TAB.' : 'Trống và TAB thường sai nhiều.'} Đọc xong là tập được ngay; ô nào máy nghi sai, app sẽ báo để bạn xem nếu muốn.</p></div>}
+      {(cur || busy) && <div className="rfoot"><span role="status">{busy || `${pages.length} trang, khung sáng là phần sẽ đọc`}</span><button type="button" className="btn gold" disabled={!cur || status === 'wait' || !!busy} onClick={() => void run()}>Nhận dạng {pages.length > 1 ? `${pages.length} trang` : ''}</button></div>}
       <input ref={pick} type="file" hidden multiple data-testid="scanfile" accept="image/*,application/pdf,.pdf" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void add(f); }} />
     </div>}
   </div>;
 }
 function ServiceHelp({ status, onRetry }: { status: OmrStatus | null; onRetry(): void }) {
-  return <div className="gap" role="note"><div>{!status ? <><b>Cần mở app từ dịch vụ trên máy tính để đọc ảnh.</b> Trên Windows, bấm đúp <code>DemKIANO.bat</code> rồi dùng trang vừa mở. Cách khác cho mọi máy: mở ảnh bằng <a href="https://github.com/Audiveris/audiveris/releases" target="_blank" rel="noreferrer">Audiveris</a>, sửa nốt sai, xuất MusicXML rồi mở tệp đó ở mục Bài nhạc.</>
+  return <div className="gap" role="note"><div>{!status ? <>Nhạc số (1 2 3) đọc được ngay ở đây. <b>Nhạc nốt trên khuông năm dòng cần mở app từ dịch vụ trên máy tính.</b> Trên Windows, bấm đúp <code>DemKIANO.bat</code> rồi dùng trang vừa mở. Cách khác cho mọi máy: mở ảnh bằng <a href="https://github.com/Audiveris/audiveris/releases" target="_blank" rel="noreferrer">Audiveris</a>, sửa nốt sai, xuất MusicXML rồi mở tệp đó ở mục Bài nhạc.</>
     : status.tooOld ? <><b>Audiveris {status.version} quá cũ.</b> Hãy cài bản {status.tested}.</>
     : <><b>Chưa thấy Audiveris trên máy.</b> Đây là phần mềm miễn phí (giấy phép AGPL) do bạn tự cài: tải bản {status.tested} tại <a href="https://github.com/Audiveris/audiveris/releases" target="_blank" rel="noreferrer">trang phát hành Audiveris</a>.</>}</div><button type="button" className="btn small" onClick={onRetry}>Kiểm tra lại</button></div>;
 }

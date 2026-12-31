@@ -92,6 +92,7 @@ export function parseScore(xml: string): Score {
     let divisions: Frac | null = null;
     let time: TimeSig = { beats: 4, beatType: 4, label: '4/4', additive: false };
     const transpose = new Map<number, { d: number; c: number }>();
+    let fifths = 0;
     const slurs = new Map<string, number>();
     const els = kids(pe, 'measure');
     if (els.length !== nMeasures) warn(null, `Bè "${part.name}" có ${els.length} ô, khác bè đầu (${nMeasures} ô).`, true);
@@ -115,6 +116,7 @@ export function parseScore(xml: string): Score {
           case 'attributes': {
             const dv = txt(e, 'divisions');
             if (dv) { divisions = parseFrac(dv); if (divisions.n <= 0) throw new ImportError(`Ô ${mi + 1}: <divisions> phải lớn hơn 0.`); }
+            const kf = Number(txt(kid(e, 'key'), 'fifths')); if (kid(e, 'key') && Number.isInteger(kf) && Math.abs(kf) <= 7) fifths = kf;
             const st = Number(txt(e, 'staves') ?? 0);
             if (st > part.staves) part.staves = st;
             const te = kid(e, 'time');
@@ -224,7 +226,7 @@ export function parseScore(xml: string): Score {
               perc = { sound, name: PERC_VN[sound] };
             } else break;
             const ties = kids(e, 'tie').map((t) => t.getAttribute('type'));
-            notes.push({ id: `p${pi}m${mi}n${notes.length}`, part: pi, staff, voice, measure: mi, el, onset, dur, written, sounding, midi, perc, tieStart: ties.includes('start'), tieStop: ties.includes('stop'), legato: depth > 0 });
+            notes.push({ id: `p${pi}m${mi}n${notes.length}`, part: pi, staff, voice, measure: mi, el, onset, dur, written, sounding, midi, perc, tieStart: ties.includes('start'), tieStop: ties.includes('stop'), legato: depth > 0, fifths });
             break;
           }
         }

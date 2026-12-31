@@ -79,9 +79,21 @@ test('xoay, chỉnh nghiêng, cắt và dừng giữa chừng', async ({ page: p
   const r = (await p.locator('.croprect').boundingBox())!; expect(r.height / v.height).toBeCloseTo(0.5, 1);
   await p.getByRole('button', { name: /^Nhận dạng/ }).click(); await p.getByRole('button', { name: 'Dừng' }).click(); await expect(c).toBeVisible(); await expect(p.locator('.gap[role=alert]')).toHaveCount(0);
 });
-test('không chạy từ dịch vụ local thì nói rõ cách mở, không có nút bấm giả', async ({ page: p }) => {
+test('không chạy từ dịch vụ local thì nói rõ cách mở, bản khuông năm dòng báo lý do', async ({ page: p }) => {
   await p.goto('/#tap'); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Mở ảnh hoặc PDF bản in' }).click();
-  await p.getByTestId('scanfile').setInputFiles(PRINT); await expect(p.getByRole('note')).toContainText('DemKIANO.bat'); await expect(p.getByRole('button', { name: /^Nhận dạng/ })).toBeDisabled();
+  await p.getByTestId('scanfile').setInputFiles(PRINT); await expect(p.getByRole('note')).toContainText('DemKIANO.bat'); await p.getByRole('button', { name: /^Nhận dạng/ }).click();
+  await expect(p.getByRole('alert')).toContainText('App không thấy nhạc số trong ảnh này', { timeout: 30_000 }); await expect(p.getByRole('note')).toContainText('DemKIANO.bat');
+});
+const SO = 'tests/fixtures/omr/nhac-so.png';
+for (const [where, url] of [['bản web không có bộ đọc nào khác', '/'], ['dịch vụ trên máy tính', URL8]] as const) test(`nhạc số: tự nhận ra rồi vào tập ngay, ${where}`, async ({ page: p }) => {
+  const errs: string[] = []; p.on('pageerror', (e) => errs.push(e.message)); const jobs: string[] = []; p.on('request', (r) => { if (r.method() === 'POST') jobs.push(r.url()); });
+  await p.goto(`${url}#tap`); await p.getByRole('button', { name: 'Bài nhạc' }).click(); await p.getByRole('button', { name: 'Mở ảnh hoặc PDF bản in' }).click(); await p.getByTestId('scanfile').setInputFiles(SO);
+  await p.getByRole('button', { name: /^Nhận dạng/ }).click(); await expect(p.getByTestId('scan-note')).toContainText('Đã đọc xong 17 ô', { timeout: 40_000 }); await expect(p.getByTestId('scan-note')).not.toContainText('nên xem lại');
+  expect(jobs).toEqual([]); // không gửi ảnh đi đâu
+  // Mặc định đọc Đồ Rê Mi với 1 là Đồ, dù bài ở giọng Si giáng
+  await expect(p.getByTestId('hud')).toContainText('Sol3'); await expect(p.locator('.osmd svg').first()).toBeVisible();
+  await p.getByRole('button', { name: 'Tùy chỉnh', exact: true }).click(); await p.getByRole('button', { name: 'Xướng âm', exact: true }).click(); await p.getByRole('button', { name: 'Số 1 2 3' }).click(); await expect(p.getByTestId('hud')).toContainText('5\u0323');
+  await p.reload(); await expect(p.getByTestId('hud')).toContainText('5\u0323'); expect(errs).toEqual([]);
 });
 test('trang web lạ không gọi được dịch vụ', async ({ request: q }) => {
   const st = async (h: Record<string, string>) => (await q.get(`${URL8}api/omr/status`, { headers: h })).status();

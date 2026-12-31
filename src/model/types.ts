@@ -24,6 +24,8 @@ export interface ScoreNote {
   tieStop: boolean;
   /** Đang nằm trong dấu luyến và còn nối sang nốt sau */
   legato: boolean;
+  /** Hóa biểu của bè tại nốt này: số dấu thăng, âm là số dấu giáng */
+  fifths: number;
 }
 export interface TimeSig { beats: number; beatType: number; label: string; additive: boolean }
 export interface Harmony { measure: number; part: number; at: Frac; name: string }

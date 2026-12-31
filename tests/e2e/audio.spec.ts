@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { cents, envelope, onsetNear, pitch } from '../analysis';
 
@@ -75,6 +75,15 @@ test('từng nửa cung trong vùng giọng đã kiểm chứng', async ({ page 
     const xml = `<score-partwise><part-list><score-part id="P1"><part-name>A</part-name></score-part></part-list><part id="P1">${ms.map((m, i) => `<measure number="${i + 1}">${i ? '' : '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><sound tempo="100"/>'}${m.map((x) => `<note><pitch><step>${S[x % 12]![0]}</step><alter>${S[x % 12]!.length - 1}</alter><octave>${Math.floor(x / 12) - 1}</octave></pitch><duration>1</duration></note>`).join('')}</measure>`).join('')}</part></score-partwise>`;
     check(`Dải nửa cung giọng ${voice} (MIDI ${lo}–${hi})`, measure(await render(page, { sample: '', xml, layer: 'sing', voice })));
   }
+});
+test('nhạc số đọc từ ảnh: đàn và giọng hát đúng cao độ của giọng Si giáng, đúng mốc', async ({ page }) => {
+  await page.goto(DEV); const png = readFileSync('tests/fixtures/omr/nhac-so.png').toString('base64');
+  const xml = await page.evaluate(async (png) => {
+    const load = (p: string) => import(/* @vite-ignore */ p), { readJianpu } = await load('/src/importer/nhacso/read.ts'), { jianpuToXml } = await load('/src/importer/nhacso/toXml.ts');
+    const b = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob()), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d')!; g.drawImage(b, 0, 0); const p = g.getImageData(0, 0, b.width, b.height).data, d = new Uint8Array(b.width * b.height); for (let i = 0; i < d.length; i++) d[i] = p[i * 4]!;
+    return (jianpuToXml([readJianpu({ w: b.width, h: b.height, d })], 'thu', [{ w: b.width, h: b.height }]) as { xml: string }).xml;
+  }, png);
+  for (const layer of ['model', 'sing']) { const o = await render(page, { sample: '', xml, layer, to: 8 }); expect(o.notes.slice(0, 5).map((n) => n.midi)).toEqual([53, 58, 62, 62, 60]); check(`Nhạc số lớp ${layer}`, measure(o)); }
 });
 test('phách đúng mốc và không mất trong lúc nghỉ', async ({ page }) => {
   const o = await render(page, { sample: 'kiem-tra-nhip', layer: 'click' }), env = envelope(o.x, o.sr);
