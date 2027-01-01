@@ -1,7 +1,6 @@
 import type { Position } from '../audio/engine';
 import { num } from '../model/fraction';
-import { vnName } from '../model/pitch';
-import { nameOf, type Session } from '../playback/session';
+import { noteName, type Session } from '../playback/session';
 import type { PerfNote } from '../playback/performance';
 import { noteKey, xAt, type Layout } from './scoreLayout';
 
@@ -13,7 +12,7 @@ function chordName(ns: PerfNote[], s: Session): string {
   if (!ns.length) return '';
   if (ns[0]!.perc) return [...new Set(ns.map((n) => n.perc!.name))].join(' + ');
   const sorted = [...ns].sort((a, b) => a.midi! - b.midi!);
-  return sorted.length > 3 ? `${vnName(nameOf(sorted[0]!, s.cfg)!)} … ${vnName(nameOf(sorted.at(-1)!, s.cfg)!)}` : sorted.map((n) => vnName(nameOf(n, s.cfg)!)).join(' ');
+  return sorted.length > 3 ? `${noteName(sorted[0]!, s.cfg)} … ${noteName(sorted.at(-1)!, s.cfg)}` : sorted.map((n) => noteName(n, s.cfg)).join(' ');
 }
 
 /** Vẽ trực tiếp vào DOM theo đồng hồ âm thanh, không qua React. */
@@ -107,7 +106,9 @@ export class Painter {
   /** Đổi chữ kèm một cú nảy nhỏ. */
   private say(e: HTMLElement | null, v: string) {
     if (!e || e.textContent === v) return;
-    e.textContent = v;
+    // Phông chữ thường đặt chấm quãng tám lệch khỏi con số, nên vẽ chấm bằng CSS; chữ gốc vẫn còn để máy đọc màn hình đọc
+    if (/[\u0307\u0323]/.test(v)) e.replaceChildren(...v.split(/([♯♭𝄪𝄫]*\d[\u0307\u0323]+)/u).filter(Boolean).map((s) => { const m = /^(.*\d)([\u0307\u0323]+)$/.exec(s); if (!m) return s; const i = document.createElement('i'), d = document.createElement('s'); i.className = m[2]![0] === '\u0307' ? 'up' : 'low'; i.append(m[1]!, d); d.textContent = m[2]!; d.style.setProperty('--n', String(m[2]!.length)); return i; }));
+    else e.textContent = v;
     if (this.lively && !matchMedia('(prefers-reduced-motion: reduce)').matches) e.animate([{ transform: 'translateY(5px) scale(.9)', opacity: 0.4 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 190, easing: 'ease-out' });
   }
 

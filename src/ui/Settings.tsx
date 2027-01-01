@@ -64,11 +64,14 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
           <Go label="Nghe thử để so các giọng" onClick={onLab} />
         </Group>
         <p className="hint" role="status" data-testid="sings">{sings.error ?? `Đang dùng ${voiceOf(sings.voice).name}, hát ${where}.${sings.outside ? ` ${sings.outside}/${sings.total} nốt ngoài tầm giọng, chỉ có tiếng đàn dẫn.` : ''}`}</p>
-        <Group title="Hát nốt nào" note="Đô cố định. Nốt thăng, giáng hát bằng tên gốc nhưng đúng cao độ; dấu ♯ ♭ hiện trên màn hình.">
+        <Group title="Cách đọc nốt" note={global.names === 'so' ? 'Màn hình hiện 1 2 3 4 5 6 7 theo giọng của bài. Giọng hát đọc 1 là Đồ, 2 là Rê, 3 là Mi, như cách xướng nhạc số.' : 'Nốt thăng, giáng hát bằng tên gốc nhưng đúng cao độ; dấu ♯ ♭ hiện trên màn hình.'}>
+          <Line label="Đọc theo"><Seg label="Đọc theo" value={global.names} options={[['doremi', 'Đồ Rê Mi'], ['so', 'Số 1 2 3']]} set={(names) => setGlobal((g) => ({ ...g, names }))} /></Line>
+        </Group>
+        <Group title="Hát nốt nào">
           <Pick label="Hát ở quãng tám" value={global.singOctave} options={[['vua', 'Vừa giọng, rõ lời'], ['goc', 'Đúng bản nhạc']]} set={(singOctave) => setGlobal((g) => ({ ...g, singOctave }))} hint="Đàn mẫu luôn đúng quãng tám bản nhạc" />
           {part.staves > 1 && cfg.staff === 0 && <Pick label="Hát theo khuông" value={cfg.singStaff} options={[[0, 'Mọi khuông'], [1, 'Khuông trên'], [2, 'Khuông dưới']]} set={(v) => setCfg({ singStaff: v })} />}
           <Pick label="Khi có hợp âm, hát" value={cfg.chordPick} options={[['high', 'Nốt cao nhất'], ['low', 'Nốt thấp nhất']]} set={(v) => setCfg({ chordPick: v })} />
-          <Pick label="Gọi tên nốt theo" value={cfg.nameBy} options={[['written', 'Nốt viết trên khuông'], ['sounding', 'Âm vang thật']]} set={(v) => setCfg({ nameBy: v })} hint={part.transpose ? `Bè này chuyển âm ${part.transpose > 0 ? '+' : '−'}${Math.abs(part.transpose)} bán âm` : 'Chỉ khác nhau với nhạc cụ chuyển âm'} />
+          {global.names === 'doremi' && cfg.nameBy !== 'number' && <Pick label="Gọi tên nốt theo" value={cfg.nameBy} options={[['written', 'Nốt viết trên khuông'], ['sounding', 'Âm vang thật']]} set={(v) => setCfg({ nameBy: v })} hint={part.transpose ? `Bè này chuyển âm ${part.transpose > 0 ? '+' : '−'}${Math.abs(part.transpose)} bán âm` : 'Chỉ khác nhau với nhạc cụ chuyển âm'} />}
         </Group>
       </>)}
 

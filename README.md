@@ -12,7 +12,7 @@ Chụp bản nhạc giấy, app đọc nốt, đếm nhịp, hát tên nốt và
 
 ## Đưa bản nhạc vào
 
-1. Ở màn hình đầu, chạm **Ảnh hoặc PDF**, rồi chụp bản nhạc hoặc chọn tệp có sẵn. Để tờ nhạc phẳng, đủ sáng, chụp thẳng và lấy trọn trang.
+1. Ở màn hình đầu, chạm **Ảnh hoặc PDF**, rồi chụp bản nhạc hoặc chọn tệp có sẵn. Nhạc nốt hay nhạc số (1 2 3) đều được, app tự nhận ra. Để tờ nhạc phẳng, đủ sáng, chụp thẳng và lấy trọn trang.
 2. Có nhiều trang thì chạm **Thêm trang**. Xong thì chạm **Nhận dạng**.
 3. Đọc xong, chạm nút tròn lớn để tập. Bài được tự lưu trên máy, lần sau mở lại ở mục **Bài của bạn**.
 

@@ -1,5 +1,5 @@
 import { num, sub } from '../model/fraction';
-import { SYLLABLE, type Syllable } from '../model/pitch';
+import { inKey, numberName, SYLLABLE, vnName, type Syllable } from '../model/pitch';
 import type { Score } from '../model/types';
 import { beatInfo, buildPerformance, tempoAt, type Beat, type PerfNote, type Performance } from './performance';
 
@@ -23,7 +23,8 @@ export interface PracticeConfig {
   /** Khuông để hát khi tập nhiều khuông, 0 = theo phần tập */
   singStaff: number;
   chordPick: 'high' | 'low';
-  nameBy: 'written' | 'sounding';
+  /** number: gọi theo số 1–7, tức là theo bậc trong giọng của bài */
+  nameBy: 'written' | 'sounding' | 'number';
   countMode: CountMode;
   subdivide: boolean;
   modelInPlay: boolean;
@@ -55,7 +56,9 @@ export function singLine(perf: Performance, c: PracticeConfig): PerfNote[] {
   }
   return out.map((n, i) => { const nx = out[i + 1]; return nx && nx.t < n.t + n.d ? { ...n, d: nx.t - n.t } : n; });
 }
-export const nameOf = (n: PerfNote, c: PracticeConfig) => (c.nameBy === 'written' ? n.written : n.sounding);
+export const nameOf = (n: PerfNote, c: PracticeConfig) => (c.nameBy === 'sounding' ? n.sounding : c.nameBy === 'number' && n.written ? inKey(n.written, n.src[0]!.note.fifths) : n.written);
+/** Chữ hiện trên màn hình cho một nốt có cao độ */
+export const noteName = (n: PerfNote, c: PracticeConfig) => (c.nameBy === 'number' ? numberName : vnName)(nameOf(n, c)!);
 
 /** Các khoảng lặng của phần tập, dùng cho báo vào lại và đếm khi nghỉ. */
 export function restSpans(perf: Performance, c: PracticeConfig): { t: number; end: number; next: PerfNote | null }[] {

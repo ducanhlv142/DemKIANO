@@ -38,7 +38,7 @@ const few = (a: string[]) => `ô ${a.slice(0, 6).join(', ')}${a.length > 6 ? ` v
 const isScan = (f: File) => /^image\/|pdf$/.test(f.type) || /\.(pdf|png|jpe?g|webp|hei[cf])$/i.test(f.name);
 
 const LEVELS: Levels = { click: { vol: 0.75, mute: false }, count: { vol: 0.85, mute: false }, sing: { vol: 0.8, mute: false }, model: { vol: 0.55, mute: false }, accomp: { vol: 0.5, mute: false } };
-const GLOBAL: GlobalPrefs = { offsetMs: 0, keys: { toggle: 'Space', toA: 'KeyA', slower: 'Minus', faster: 'Equal' }, voicePick: 'auto', singOctave: 'vua', awake: true, last: null, scrollLock: false, stage: 'nhung', motion: 'day' };
+const GLOBAL: GlobalPrefs = { offsetMs: 0, keys: { toggle: 'Space', toA: 'KeyA', slower: 'Minus', faster: 'Equal' }, voicePick: 'auto', singOctave: 'vua', names: 'doremi', awake: true, last: null, scrollLock: false, stage: 'nhung', motion: 'day' };
 
 function defaults(score: Score, part: number, from: number, to: number): SongPrefs {
   const p = score.parts[part]!, id = guessProfile(p, score), pr = profileOf(id);
@@ -89,7 +89,7 @@ export function App() {
   const { cfg, scale, levels } = prefs;
   const overlay = useRef<HTMLDivElement>(null), hud = useRef<HTMLDivElement>(null), fileInput = useRef<HTMLInputElement>(null);
 
-  const session = useMemo(() => new Session(score, cfg), [score, cfg]);
+  const session = useMemo(() => new Session(score, global.names === 'so' ? { ...cfg, nameBy: 'number' } : cfg), [score, cfg, global.names]);
   const midis = useMemo(() => session.sing.map((n) => n.midi!), [session]);
   const voice = VOICES.some((v) => v.id === global.voicePick) ? (global.voicePick as VoiceId) : pickVoice(midis);
   const shift = global.singOctave === 'goc' ? 0 : octaveFor(voice, midis);
