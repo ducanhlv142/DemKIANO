@@ -6,7 +6,6 @@ import type { Head, JianpuPage, Num, Row, Time } from './types';
 const DIV = 96, EPS = 1e-6;
 const STEP = 'CDEFGAB', PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const TYPES: [number, string][] = [[4, 'whole'], [2, 'half'], [1, 'quarter'], [1 / 2, 'eighth'], [1 / 4, '16th'], [1 / 8, '32nd'], [1 / 16, '64th']];
-const same = (a: number, b: number) => Math.abs(a - b) < EPS;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Trường độ → các hình nốt nối nhau: 2.5 phách là nốt trắng nối nốt đơn. */
@@ -34,7 +33,6 @@ function systems(pages: JianpuPage[]): Sys[] {
   }));
   return out;
 }
-const TIMES: Record<number, Time> = { 2: { beats: 2, beatType: 4 }, 3: { beats: 3, beatType: 4 }, 4: { beats: 4, beatType: 4 }, 1.5: { beats: 3, beatType: 8 }, 4.5: { beats: 9, beatType: 8 }, 6: { beats: 6, beatType: 4 } };
 
 /** Vòng nối chỉ giữ cặp mở đóng khớp nhau; số lẻ do đọc sót sẽ làm cả bài bị coi là hát luyến. */
 function pairSlurs(nums: Num[]): Set<Num>[] {
@@ -54,9 +52,7 @@ export function jianpuToXml(pages: JianpuPage[], title: string, sizes: { w: numb
   // Vài dòng lẻ bị coi là nối nhau trong bài một bè: đọc lần lượt từ trên xuống
   const sys: Sys[] = P > 1 ? all : all.flatMap((s) => s.rows.map((r, i) => ({ rows: [r], page: s.page, ...(i || !s.head ? {} : { head: s.head }) })));
   const info: ScanInfo = { scores: [], systems: [], pagesRead: [], sizes: new Map(sizes.map((s, i) => [i, s])), version: 'nhac-so' };
-  let printed = sys.find((s) => s.head?.time)?.head?.time ?? null; const lead = sys.map((s) => s.rows[0]!), common = commonLength(lead);
-  // Số chỉ nhịp đọc nhầm: đa số ô dài khác hẳn nhịp in thì tin các ô
-  if (printed && common && !same(common, beatsOf(printed)) && !lead.some((r) => r.times.length)) { const n = (b: number) => lead.flatMap(cells).filter((c) => c.end && same(total(c.nums), b)).length; if (n(common) > 2 * n(beatsOf(printed)) && TIMES[common]) { printed = TIMES[common]!; for (const s of sys) if (s.head?.time) s.head = { ...s.head, time: printed }; } }
+  const printed = sys.find((s) => s.head?.time)?.head?.time ?? null; const lead = sys.map((s) => s.rows[0]!), common = commonLength(lead);
 
   // --- xếp ô của từng bè theo cột ---
   const cols: { bars: (Bar2 | null)[]; box: ScanMeasure; time?: Time; head?: Head }[] = []; let want = printed ? beatsOf(printed) : common ?? 4;
@@ -105,6 +101,7 @@ export function jianpuToXml(pages: JianpuPage[], title: string, sizes: { w: numb
       if (!p && c.head?.tempo) out.push(`<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${c.head.tempo}</per-minute></metronome></direction-type><sound tempo="${c.head.tempo}"/></direction>`);
       const nums = cell?.nums ?? [], ds = lengths(nums), sum = ds.reduce((a, x) => a + x, 0), carry = new Map<string, number>(); let tri = 0;
       const beams = beamsOf(nums, ds, group);
+      if (!nums.length) c.box.doubt ??= 'Không thấy nốt ở bè ' + (p + 1) + '. Kiểm tra lại khoảng lặng.';
       if (!nums.length) out.push(`<note><rest measure="yes"/><duration>${Math.round(beat * DIV)}</duration><voice>1</voice></note>`);
       nums.forEach((n, i) => {
         if (n.triplet) tri = 3; const three = tri > 0, first = tri === 3, lastOf = tri === 1; if (tri) tri--;

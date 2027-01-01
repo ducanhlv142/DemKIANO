@@ -1,3 +1,4 @@
+import { restoreInk } from '../../src/importer/contrast';
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -90,4 +91,29 @@ describe('đọc theo số 1 2 3', () => {
     expect(run('number')).toEqual({ names: ['1', '3', '5\u0323', '♭7'], sung: [['do', 67], ['mi', 71], ['sol', 62], ['si', 77]] });
     expect(numberName({ step: 'A', alter: 1, octave: 5 })).toBe('♯6\u0307');
   });
+});
+
+describe('khôi phục nét mực', () => {
+  it('không sửa bản in rõ hoặc trang trắng', () => {
+    const g = png('tests/fixtures/omr/nhac-so.png');
+    expect(restoreInk(g.d, g.w, g.h)).toBe(false);
+    expect(restoreInk(new Uint8Array(5000).fill(250), 100, 50)).toBe(false);
+  });
+  it('đọc lại bản nhạc mờ dưới bóng nghiêng, khớp nốt và dấu với bản rõ', () => {
+    const g = png('tests/fixtures/omr/nhac-so.png');
+    g.d = g.d.map((v, i) => Math.round(128 + 72 * (i % g.w) / g.w + 34 * v / 255));
+    expect(readJianpu(g)).toBeNull();
+    expect(restoreInk(g.d, g.w, g.h)).toBe(true);
+    const restored = readJianpu(g)!;
+    expect(text(restored)).toEqual(text(page));
+    expect(restored.head).toEqual(page.head);
+  });
+});
+
+it('giữ số chỉ nhịp đọc được dù nhiều ô có tổng trường độ khác', () => {
+  const conflict = structuredClone(page);
+  conflict.head.time = { beats: 4, beatType: 4 };
+  const result = jianpuToXml([conflict], 'Đối chiếu', [{ w: 1240, h: 900 }]);
+  expect(parseScore(result.xml).measures[0]!.time.label).toBe('4/4');
+  expect(result.map.some((m) => m?.doubt)).toBe(true);
 });

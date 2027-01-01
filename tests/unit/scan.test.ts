@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { jpegSize, jpegsToPdf, splitPages } from '../../omr/server.mjs';
 import { XmlEditor } from '../../src/importer/editXml';
 import { extractXml } from '../../src/importer/loadFile';
-import { autofix } from '../../src/importer/autofix';
+import { autofix, suggestRepairs } from '../../src/importer/autofix';
 import { expandOrder } from '../../src/playback/performance';
 import { mergeParts } from '../../src/importer/merge';
 import { matchMeasures, missedStaves, parseOmr, skewOf, type ScanMeasure } from '../../src/importer/omr';
@@ -176,4 +176,16 @@ describe('kết quả đọc trong trình duyệt', () => {
     const { map } = linesToInfo({ layout: [{ file: 1, page: 1, text: [], lines: [line(1, 0.1), line(9, 0.5)] }] }, [{ w: 10, h: 10 }], 3);
     expect(map).toHaveLength(3); expect(map[0]).toBeNull(); expect(map[2]?.system).toBe(0);
   });
+});
+
+it('ô 4/4 thiếu một phách vẫn giữ ba nốt đen tới khi được duyệt', () => {
+  const ok: [string, string] = ['q q q q', 'q q q q'];
+  const xml = two([ok, ['q q q', 'q q q q'], ok]);
+  const r = suggestRepairs(xml, none(3));
+  expect(lens(r.xml, 1, 1)).toEqual([1, 1, 1]);
+  expect(r.guess[1]?.proposed).toBeDefined();
+  const e = new XmlEditor(r.xml);
+  e.restoreMeasure(1, r.guess[1]!.proposed!);
+  expect(lens(e.toString(), 1, 1)).toEqual([2, 1, 1]);
+  expect(lens(e.toString(), 1, 2)).toEqual([1, 1, 1, 1]);
 });

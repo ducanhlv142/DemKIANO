@@ -9,11 +9,11 @@ async function openScan(p: Page, file?: string) {
 }
 /** Nhận dạng xong là đứng ở màn hình tập */
 async function toPractice(p: Page) { await openScan(p, PRINT); await p.getByRole('button', { name: /^Nhận dạng/ }).click(); await expect(p.getByTestId('scan-note')).toContainText('Đã đọc xong 6 ô', { timeout: 50_000 }); await expect(p.locator('.scan')).toHaveCount(0); }
-async function recognise(p: Page) { await toPractice(p); await p.getByRole('button', { name: 'Xem và sửa' }).click(); await expect(p.getByTestId('left')).toHaveText('6 ô, không có ô nghi sai'); }
+async function recognise(p: Page) { await toPractice(p); await p.getByRole('button', { name: 'Xem và sửa' }).click(); await expect(p.getByTestId('left')).toHaveText('6 ô, 1 ô nghi sai'); }
 
 test('ảnh in vào thẳng màn hình tập, phát được cả bài, không phải duyệt', async ({ page: p }) => {
   const errs: string[] = []; p.on('pageerror', (e) => errs.push(e.message));
-  await toPractice(p); await expect(p.getByTestId('scan-note')).toContainText('App tự sửa trường độ ở ô 1.'); await expect(p.getByTestId('scan-note')).toContainText('Máy bỏ sót 1 khuông nhạc');
+  await toPractice(p); await expect(p.getByTestId('scan-note')).toContainText('Có gợi ý chưa áp dụng ở ô 1.'); await expect(p.getByTestId('scan-note')).toContainText('Máy bỏ sót 1 khuông nhạc');
   await expect(p.getByTestId('range')).toContainText('Ô 0–5'); await expect(p.getByTestId('sound')).not.toContainText('Không hát');
   await p.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'count', { timeout: 15_000 }); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'play', { timeout: 15_000 });
   await p.getByRole('button', { name: 'Tạm dừng' }).click(); await p.getByRole('button', { name: 'Đóng', exact: true }).click(); await expect(p.getByTestId('scan-note')).toHaveCount(0);
@@ -29,9 +29,12 @@ test('xem lại: sửa chùm ba, thêm ô bị sót rồi tập bằng bản đ�
   const errs: string[] = []; p.on('pageerror', (e) => errs.push(e.message));
   await recognise(p); const cur = p.getByTestId('cur');
   await p.getByRole('button', { name: 'Cả trang' }).click(); await expect(p.locator('.missed')).toHaveCount(1); await p.getByRole('button', { name: 'Cả trang' }).click();
-  // App đã tự đoán chùm ba bị sót số 3; trả lại như máy đọc thì ô lại bị nghi, rồi tự tay sửa
-  await expect(cur).toHaveText('Ô 1'); await expect(p.getByTestId('guess')).toContainText('Đô5, Rê5, Mi5 là chùm ba'); await expect(p.locator('.strip .mbox.cur')).toHaveText('✎');
-  await p.getByRole('button', { name: 'Trả lại như máy đọc' }).click(); await expect(p.getByTestId('guess')).toHaveCount(0); await expect(p.getByTestId('doubt')).toContainText('dài hơn số chỉ nhịp'); await expect(p.getByTestId('left')).toHaveText('6 ô, 1 ô nghi sai');
+  // Chỉ sửa khi được duyệt. Hoàn tác và giữ nguyên phải bảo toàn cảnh báo.
+  await expect(cur).toHaveText('Ô 1'); await expect(p.getByTestId('guess')).toContainText('Đô5, Rê5, Mi5 là chùm ba'); await expect(p.locator('.strip .mbox.cur')).toHaveText('?');
+  await p.getByRole('button', { name: 'Áp dụng cho ô này' }).click();
+  await expect(p.getByTestId('doubt')).toHaveCount(0);
+  await p.getByRole('button', { name: 'Hoàn tác' }).click();
+  await p.getByRole('button', { name: 'Giữ nguyên', exact: true }).click(); await expect(p.getByTestId('guess')).toHaveCount(0); await expect(p.getByTestId('doubt')).toContainText('dài hơn số chỉ nhịp'); await expect(p.getByTestId('left')).toHaveText('6 ô, 1 ô nghi sai');
   for (const i of [0, 1, 2]) { await p.locator('.chips [role=option]').nth(i).click(); await p.getByRole('button', { name: 'chùm 3' }).click(); }
   await expect(p.getByTestId('doubt')).toHaveCount(0); await expect(p.getByTestId('left')).toHaveText('6 ô, không có ô nghi sai');
   // Khung đánh dấu chỉ nằm ở các ô của dòng đang xem
@@ -99,4 +102,28 @@ test('trang web lạ không gọi được dịch vụ', async ({ request: q }) 
   const st = async (h: Record<string, string>) => (await q.get(`${URL8}api/omr/status`, { headers: h })).status();
   expect(await st({ 'x-demkiano': '1' })).toBe(200); expect(await st({})).toBe(403); expect(await st({ 'x-demkiano': '1', origin: 'http://la.example' })).toBe(403); expect(await st({ 'x-demkiano': '1', host: 'la.example:8770' })).toBe(403);
   expect((await q.get(`${URL8}..%2fpackage.json`)).status()).toBe(404);
+});
+
+test('PDF hai trang bìa rồi tới nhạc số mờ vẫn đọc đủ 17 ô', async ({ page: p }) => {
+  const server = '../../omr/server.mjs';
+  const { jpegsToPdf } = await import(server);
+  const [blank, faint] = await p.evaluate(async (png) => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + png;
+    await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const ctx = c.getContext('2d')!;
+    const jpeg = () => c.toDataURL('image/jpeg', 0.98).split(',')[1]!;
+    ctx.fillStyle = 'white'; ctx.fillRect(0, 0, c.width, c.height);
+    const cover = jpeg();
+    ctx.globalAlpha = 0.15; ctx.drawImage(img, 0, 0);
+    return [cover, jpeg()] as const;
+  }, readFileSync(SO).toString('base64'));
+  const buffer = jpegsToPdf([blank, blank, faint].map((x) => Buffer.from(x, 'base64')));
+  await openScan(p);
+  await p.getByTestId('scanfile').setInputFiles({ name: 'mo.pdf', mimeType: 'application/pdf', buffer });
+  await p.getByRole('button', { name: 'Nhận dạng 3 trang' }).click();
+  await expect(p.getByTestId('scan-note')).toContainText('Đã đọc xong 17 ô', { timeout: 30000 });
+  await expect(p.getByTestId('scan-note')).toContainText('Trang 1, 2');
+  await expect(p.getByTestId('hud')).toContainText('Sol3');
 });

@@ -26,7 +26,7 @@
 | Pedal, tai nghe Bluetooth | Chưa xác minh |
 | Ô kết thay đổi (volta) | Có; kể cả khi máy đọc sót số lần hoặc vạch đóng |
 | D.C./D.S./Coda | Chưa làm; app cảnh báo số ô trước khi phát |
-| Tự sửa trường độ ô đọc sai theo nhịp | Thử nghiệm; đánh dấu ✎ và hoàn tác được từng ô. Không tự sửa cao độ |
+| Gợi ý sửa trường độ | Giữ nguyên kết quả nhận dạng cho tới khi người tập chọn áp dụng ở từng ô. Có thể hoàn tác trước khi lưu |
 | Đàn tranh, đàn tỳ bà | Âm tổng hợp (Karplus–Strong), chưa có rung, nhấn, vê |
 | Nốt láy, tremolo, fermata | Chưa làm; có ghi chú trong Tùy chỉnh |
 | Thu giọng trong app, MIDI, micro, chấm điểm, bản viết tay, TAB | Chưa làm |

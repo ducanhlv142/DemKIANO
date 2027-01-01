@@ -1,5 +1,5 @@
 import { binarize, components, nameOfComp, resize, type Bin, type Comp, type Gray } from './anh';
-import { beatsOf, cells, commonLength, fits, total } from './nhip';
+import { beatsOf, cells, commonLength, fits } from './nhip';
 import type { Bar, Box, Head, JianpuPage, Num, Row, Time } from './types';
 
 type Named = Comp & { n: string; pn: number; c: string; p: number; c2: string; p2: number };
@@ -44,8 +44,7 @@ export function readJianpu(src: Gray): JianpuPage | null {
   // Dòng nào có ô thiếu hoặc thừa phách thì đọc lại theo vài cách khác, giữ cách khớp nhịp nhất
   const guess = head.time ? null : commonLength(rows); let beats = head.time ? beatsOf(head.time) : guess;
   if (!beats) beats = retry.guess();
-  const common = commonLength(rows); if (common && beats && common !== beats && rows.reduce((n, r) => n + fits(r, common).ok, 0) > 2 * rows.reduce((n, r) => n + fits(r, beats!).ok, 0)) beats = common;
-  rows.forEach((r, i) => { if (r.head?.time) beats = beatsOf(r.head.time); if (beats) tidy(rows[i] = retry(r, beats), beats); for (const t of rows[i]!.times) beats = beatsOf(t); });
+  rows.forEach((r, i) => { if (r.head?.time) beats = beatsOf(r.head.time); if (beats) rows[i] = retry(r, beats); for (const t of rows[i]!.times) beats = beatsOf(t); });
   const f = 1 / k, sc = (b: Box) => ({ x: b.x * f, y: b.y * f, w: b.w * f, h: b.h * f });
   for (const r of rows) {
     r.box = sc(r.box); for (const n of r.nums) n.box = sc(n.box); for (const b of r.bars) b.x *= f; for (const t of r.times) t.x *= f; for (const e of r.endings) { e.x0 *= f; e.x1 *= f; }
@@ -53,23 +52,32 @@ export function readJianpu(src: Gray): JianpuPage | null {
   return { rows, head, size: H * f };
 }
 
-/** Vệt mực li ti cạnh gạch ngân bị coi là chấm dôi: bỏ đi nếu nhờ vậy ô vừa đủ phách. */
-function tidy(r: Row, beats: number) {
-  for (const c of cells(r)) { if (c.time) beats = beatsOf(c.time); if (total(c.nums) <= beats + 1e-6) continue; for (const n of c.nums) if (n.after.includes('-') && n.after.includes('.')) { const old = n.after; n.after = old.filter((a) => a === '-'); if (Math.abs(total(c.nums) - beats) < 1e-6) break; n.after = old; } }
-}
 function again(g: Gray, bin: Bin, lines: LineOf[]) {
   const win = Math.min(g.w, g.h) / 22, more: Partial<Record<number, Bin>> = { 0.22: bin }, ink = (k: number) => (more[k] ??= binarize(g, win, k));
   const good = (r: Row, beats: number) => { const f = fits(r, beats); return f.all ? (f.ok + 0.5) / (f.all + 1) : 0; };
   const ways = [[0.22, 0.08, false], [0.22, 0.22, true], [0.22, 0.08, true], [0.12, 0.12, false], [0.12, 0.08, true], [0.32, 0.22, false], [0.32, 0.12, true]] as const;
   const guess = () => { for (const [d, u, tiny] of ways) { const b = commonLength(lines.map((l) => readRow(ink(d), l, l.H, ink(u), tiny)).filter((r) => !!r)); if (b) return b; } return null; };
   const one = (r: Row, beats: number): Row => {
-    let best = r, top = good(r, beats), f = fits(r, beats); if (f.all && f.ok >= f.all - (f.all > 5 ? 1 : 0)) return r;
+    const f = fits(r, beats); if (f.all && f.ok === f.all) return r;
     const l = lines.find((q) => Math.abs(q.at(cx(r.box)) - q.H * 0.9 - r.box.y) < 2); if (!l) return r;
+    // Không đánh đổi nốt lấy ô đủ phách. Cần ít nhất hai lần đọc đồng thuận.
+    const baseline = good(r, beats), votes = new Map<string, { row: Row; count: number }>();
     for (const [d, u, tiny] of ways) {
-      const o = readRow(ink(d), l, l.H, ink(u), tiny); if (!o || o.nums.length < best.nums.length * 0.8) continue;
-      const v = good(o, beats); if (v > top + 0.02) { best = { ...o, joined: r.joined, ...(r.head ? { head: r.head } : {}) }; top = v; f = fits(o, beats); if (f.ok === f.all) break; }
+      const o = readRow(ink(d), l, l.H, ink(u), tiny);
+      if (!o || o.nums.length < r.nums.length || o.bars.length !== r.bars.length) continue;
+      const score = good(o, beats);
+      if (score <= baseline + 0.02) continue;
+      const key = JSON.stringify(cells(o).map((c) => [
+        c.time, c.open, c.end?.repeatEnd,
+        c.nums.map((n) => [n.digit, n.octave, n.acc, n.lines, n.after, n.triplet, n.tie, n.slurStart, n.slurStop]),
+      ]));
+      const vote = votes.get(key);
+      if (vote) vote.count++;
+      else votes.set(key, { row: o, count: 1 });
     }
-    return best;
+    const [best, second] = [...votes.values()].sort((a, b) => b.count - a.count);
+    if (!best || best.count < 2 || second?.count === best.count) return r;
+    return { ...best.row, joined: r.joined, ...(r.head ? { head: r.head } : {}) };
   };
   return Object.assign(one, { guess });
 }

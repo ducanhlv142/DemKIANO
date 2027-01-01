@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImportError, extractXml } from '../../importer/loadFile';
 import { XmlEditor } from '../../importer/editXml';
-import { autofix } from '../../importer/autofix';
+import { suggestRepairs } from '../../importer/autofix';
 import { mergeParts } from '../../importer/merge';
 import { matchMeasures, missedStaves, parseOmr } from '../../importer/omr';
 import { cancelJob, jobFile, omrStatus, pollJob, startJob, type OmrStatus } from './api';
@@ -30,7 +30,7 @@ export function ScanFlow({ files, onUse, onClose }: { files: File[]; /** Nơi nh
   const free = () => { urls.current.forEach((p) => URL.revokeObjectURL(p.url)); urls.current = []; };
   useEffect(() => { alive.current = true; check(); const f = first.current; first.current = []; if (f.length) void add(f); return () => { alive.current = false; if (job.current) void cancelJob(job.current); halt.current?.abort(); free(); }; }, [add, check]);
 
-  const hand = (x: ReviewInput) => { urls.current = []; const r = autofix(x.xml, x.map), e = new XmlEditor(r.xml); e.setTitle(x.title || 'Bản nhạc từ ảnh'); onUse({ ...x, xml: e.toString(), map: r.map, guess: r.guess, time: r.time }); };
+  const hand = (x: ReviewInput) => { urls.current = []; const r = suggestRepairs(x.xml, x.map), e = new XmlEditor(r.xml); e.setTitle(x.title || 'Bản nhạc từ ảnh'); onUse({ ...x, xml: e.toString(), map: r.map, guess: r.guess, time: r.time }); };
   const run = async () => {
     setErr(''); halt.current = null; setStage({ k: 'run', text: 'Đang chuẩn bị ảnh', p: 0 }); free();
     try {

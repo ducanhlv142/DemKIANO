@@ -55,20 +55,23 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
   const commit = useCallback((next: Snap) => { setPast((p) => [...p.slice(-49), snap]); setSnap(next); }, [snap]);
   const edit = (f: (e: XmlEditor) => unknown) => {
     const e = new XmlEditor(snap.xml), r = f(e), at = (a: boolean[], v: boolean) => a.map((x, i) => (i === m ? v : x));
-    commit({ ...snap, xml: e.toString(), edited: at(snap.edited, true), ok: at(snap.ok, false) });
+    commit({ ...snap, xml: e.toString(), edited: at(snap.edited, true), guess: snap.guess.map((g, i) => i === m ? null : g), ok: at(snap.ok, false) });
     if (typeof r === 'number') setSel(r); setMsg('');
   };
   /** Sửa ảnh hưởng nhiều ô thì đánh dấu lại các ô đó */
-  const editAll = (from: number, f: (e: XmlEditor) => void) => { const e = new XmlEditor(snap.xml); f(e); commit({ ...snap, xml: e.toString(), ok: snap.ok.map((x, i) => x && i < from), edited: snap.edited.map((x, i) => x || i >= from) }); };
+  const editAll = (from: number, f: (e: XmlEditor) => void) => { const e = new XmlEditor(snap.xml); f(e); commit({ ...snap, xml: e.toString(), ok: snap.ok.map((x, i) => x && i < from), guess: snap.guess.map((g, i) => i >= from ? null : g), edited: snap.edited.map((x, i) => x || i >= from) }); };
   const splice = <T,>(a: T[], i: number, del: number, ...v: T[]) => { const c = [...a]; c.splice(i, del, ...v); return c; };
   const addMeasure = () => { const e = new XmlEditor(snap.xml); e.insertMeasure(m); commit({ xml: e.toString(), map: splice(snap.map, m + 1, 0, null), ok: splice(snap.ok, m + 1, 0, false), edited: splice(snap.edited, m + 1, 0, true), guess: splice(snap.guess, m + 1, 0, null) }); setCur(m + 1); setSel(0); };
   const delMeasure = () => { if (n < 2) return; const e = new XmlEditor(snap.xml); e.deleteMeasure(m); commit({ xml: e.toString(), map: splice(snap.map, m, 1), ok: splice(snap.ok, m, 1), edited: splice(snap.edited, m, 1), guess: splice(snap.guess, m, 1) }); go(Math.min(m, n - 2)); };
-  /** Trả riêng ô này về đúng như máy đọc trước khi app tự đoán */
-  const unguess = () => { const g = snap.guess[m]; if (!g) return; const e = new XmlEditor(snap.xml); e.restoreMeasure(m, g.old); commit({ ...snap, xml: e.toString(), guess: snap.guess.map((x, i) => (i === m ? null : x)) }); setSel(0); };
+  const applySuggestion = () => {
+    const proposal = snap.guess[m]?.proposed;
+    if (proposal) { edit((e) => e.restoreMeasure(m, proposal)); setSel(0); }
+  };
+  const dismiss = () => commit({ ...snap, guess: snap.guess.map((g, i) => i === m ? null : g) });
   const undo = () => { const l = past.at(-1); if (l) { setSnap(l); setPast(past.slice(0, -1)); setSel(0); } };
 
   const nextTodo = (ok: boolean[]) => { for (let k = 1; k <= n; k++) { const i = (m + k) % n; if (!ok[i] && doubts[i]!.length) return i; } return -1; };
-  const approve = () => { const ok = snap.ok.map((x, i) => x || i === m); setSnap({ ...snap, ok }); const t = nextTodo(ok); if (t >= 0) go(t); };
+  const approve = () => { const ok = snap.ok.map((x, i) => x || i === m); setSnap({ ...snap, ok, guess: snap.guess.map((g, i) => i === m ? null : g) }); const t = nextTodo(ok); if (t >= 0) go(t); };
 
   const warnCount = doubts.filter((d, i) => d.length && !snap.ok[i]).length;
   const missing = missingOf(input);
@@ -123,7 +126,7 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
       <section className="fix" aria-label="Sửa ô">
         <div className="rnav"><button type="button" className="round" aria-label="Ô trước" onClick={() => go(m - 1)} disabled={!m}><Icon n="back" /></button><strong data-testid="cur">Ô {name(m)}{snap.ok[m] ? ' · đã xem' : ''}</strong><button type="button" onClick={() => go(m + 1)} disabled={m >= n - 1} className="round" aria-label="Ô sau"><Icon n="next" /></button></div>
         {doubts[m]!.length > 0 && <ul className="doubt" data-testid="doubt">{doubts[m]!.map((d) => <li key={d}>{d}</li>)}</ul>}
-        {snap.guess[m] && <div className="guess" data-testid="guess"><p><b>App tự đoán:</b> {snap.guess[m].text.join('; ')}.</p><button type="button" className="btn small" onClick={unguess}>Trả lại như máy đọc</button></div>}
+        {snap.guess[m] && <div className="guess" data-testid="guess"><p><b>Gợi ý chưa áp dụng</b> · {snap.guess[m].text.join('; ')}.</p><button type="button" className="btn small" onClick={applySuggestion}>Áp dụng cho ô này</button><button type="button" className="btn small" onClick={dismiss}>Giữ nguyên</button></div>}
         <div className="acts">{sound ? <button type="button" onClick={hush}>{sound === 'dung' ? 'Đang dựng tiếng, bấm để thôi' : 'Dừng nghe'}</button> : <><button type="button" onClick={() => void listen(m, m)}>Nghe ô này</button><button type="button" onClick={() => void listen(line.a, line.b)}>Nghe cả dòng</button><button type="button" onClick={() => void listen(m, n - 1)}>Nghe từ đây tới hết</button></>}
           <label className="keep"><input type="checkbox" checked={guide} onChange={(e) => { setGuide(e.target.checked); hush(); }} /> Có đếm và đọc nốt</label></div>
         <button type="button" className="btn yes" onClick={approve}><Icon n="check" />Ô này đúng</button>

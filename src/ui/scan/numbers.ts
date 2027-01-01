@@ -22,8 +22,6 @@ export async function readNumbers(pages: FinalPage[], say: (text: string, p: num
     for (const [i, p] of pages.entries()) {
       signal.throwIfAborted(); say(i && out.some((x) => x) ? `Đang đọc nhạc số, trang ${i + 1}/${pages.length}` : 'Đang xem trang nhạc', i / pages.length);
       const d = await grayOf(p); out.push(await one({ w: p.w, h: p.h, d: new Uint8Array(d) }));
-      // Hai trang đầu không thấy nhạc số thì là bản khuông năm dòng, khỏi thử các trang sau
-      if (i === 1 && !numbered(out)) return null;
     }
     return numbered(out) ? out : null;
   } finally { signal.removeEventListener('abort', stop); w.terminate(); }

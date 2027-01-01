@@ -2,7 +2,7 @@ import { XmlEditor, type Line, type LineItem } from './editXml';
 import type { ScanMeasure } from './omr';
 
 /** Chỗ app tự đoán: mô tả việc đã làm và ô gốc ở mọi bè để hoàn tác. */
-export interface Guess { text: string[]; old: string[] }
+export interface Guess { text: string[]; old: string[]; proposed?: string[] }
 type Edit = { kind: 'bo-cham' | 'cham' | 'nua' | 'doi' | 'bo-lang'; i: number } | { kind: 'chum'; i: number };
 const EPS = 1e-6, same = (a: number, b: number) => Math.abs(a - b) < EPS;
 /** Mức hiếm của từng lỗi đọc: máy hay sót số 3 và dấu chấm, ít khi tự vẽ thêm móc. */
@@ -128,4 +128,13 @@ export function autofix(xml: string, map: (ScanMeasure | null)[]): { xml: string
     return fits && (x.noTime || x.doubt.startsWith('Tổng trường độ')) ? { ...x, doubt: null } : x;
   });
   return { xml: ed.toString(), map: clean, guess, time };
+}
+
+/** Phân tích trên bản sao. Không để bản thử thay đổi dữ liệu người dùng sẽ nghe. */
+export function suggestRepairs(xml: string, map: (ScanMeasure | null)[]) {
+  const trial = autofix(xml, map);
+  // Khi nhịp chỉ là phỏng đoán, chưa có cơ sở để sửa độ dài từng nốt.
+  const preview = new XmlEditor(trial.xml);
+  const guess = trial.guess.map((g, m) => g && !trial.time ? { ...g, proposed: preview.copyMeasure(m) } : null);
+  return { xml: new XmlEditor(xml, true).toString(), map, guess, time: trial.time };
 }
