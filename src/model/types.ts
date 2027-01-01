@@ -20,6 +20,7 @@ export interface ScoreNote {
   /** Cao độ vang */
   midi: number | null;
   perc: Perc | null;
+  glissStart?: string; glissStop?: string;
   tieStart: boolean;
   tieStop: boolean;
   /** Đang nằm trong dấu luyến và còn nối sang nốt sau */

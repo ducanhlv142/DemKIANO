@@ -39,13 +39,16 @@ function heldHandle(g: GainNode, srcs: AudioScheduledSourceNode[], start: number
 }
 
 const waves = new WeakMap<BaseAudioContext, Map<Drawn, PeriodicWave>>();
-type Drawn = 'pluck' | 'sustain' | 'reed';
+type Drawn = Exclude<Timbre, keyof typeof STRING>;
 function wave(ctx: BaseAudioContext, t: Drawn): PeriodicWave {
   let m = waves.get(ctx);
   if (!m) waves.set(ctx, (m = new Map()));
   let w = m.get(t);
   if (!w) {
-    const H = { pluck: [1, 0.5, 0.28, 0.16, 0.1, 0.06, 0.03], sustain: [1, 0.35, 0.18, 0.06, 0.03], reed: [1, 0.04, 0.55, 0.05, 0.28, 0.04, 0.14, 0.03, 0.07] }[t];
+    const H = {
+      flute: [1, 0.19, 0.08, 0.024], violin: [1, 0.67, 0.42, 0.35, 0.22, 0.21, 0.17, 0.11],
+      sax: [1, 0.77, 0.55, 0.21, 0.13], bau: [1, 0.08, 0.03], nhi: [1, 0.48, 0.63, 0.24, 0.38, 0.15],
+      pluck: [1, 0.5, 0.28, 0.16, 0.1, 0.06, 0.03], sustain: [1, 0.35, 0.18, 0.06, 0.03], reed: [1, 0.04, 0.55, 0.05, 0.28, 0.04, 0.14, 0.03, 0.07] }[t];
     w = ctx.createPeriodicWave(new Float32Array(H.length + 1), new Float32Array([0, ...H]), { disableNormalization: true });
     m.set(t, w);
   }
@@ -53,6 +56,10 @@ function wave(ctx: BaseAudioContext, t: Drawn): PeriodicWave {
 }
 /** Dây gảy tổng hợp (Karplus–Strong): một cú gảy nhiễu chạy vòng trong dây có độ dài bằng một chu kỳ. */
 const STRING = {
+  guitar: { bright: 0.68, damp: 0.25, ring: 2.6, pick: 0.21, level: 0.31, tail: 0.18 },
+  uke: { bright: 0.55, damp: 0.32, ring: 1.1, pick: 0.27, level: 0.32, tail: 0.1 },
+  bass: { bright: 0.38, damp: 0.42, ring: 2.4, pick: 0.28, level: 0.34, tail: 0.16 },
+  nguyet: { bright: 0.79, damp: 0.21, ring: 1.9, pick: 0.16, level: 0.31, tail: 0.22 },
   // Đàn tranh: dây thép, gảy móng sát ngựa, sáng và ngân dài
   tranh: { bright: 0.85, damp: 0.12, ring: 3.2, pick: 0.12, level: 0.3, tail: 0.35 },
   // Đàn tỳ bà: tiếng đanh, tắt nhanh hơn
@@ -80,7 +87,7 @@ function playString(m: Mixer, dest: AudioNode, midi: number, kind: keyof typeof 
   return heldHandle(g, [n], start, end, c.level, 0.002, Math.min(c.tail, (end - start) * 0.3));
 }
 export function playTone(m: Mixer, dest: AudioNode, midi: number, timbre: Timbre, legato: boolean, start: number, end: number): Handle {
-  if (timbre === 'tranh' || timbre === 'tyba') return playString(m, dest, midi, timbre, start, end);
+  if (timbre === 'tranh' || timbre === 'tyba' || timbre === 'guitar' || timbre === 'uke' || timbre === 'bass' || timbre === 'nguyet') return playString(m, dest, midi, timbre, start, end);
   const { ctx } = m, g = amp(ctx, dest), o = ctx.createOscillator();
   o.setPeriodicWave(wave(ctx, timbre)); o.frequency.value = freqOf(midi);
   const gap = legato ? 0 : Math.min(0.03, (end - start) * 0.12);

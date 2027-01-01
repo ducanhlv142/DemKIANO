@@ -1,3 +1,4 @@
+import { sweeps } from './tranh';
 import { num, sub } from '../model/fraction';
 import { inKey, numberName, SYLLABLE, vnName, type Syllable } from '../model/pitch';
 import type { Score } from '../model/types';
@@ -5,7 +6,7 @@ import { beatInfo, buildPerformance, tempoAt, type Beat, type PerfNote, type Per
 
 export type Mode = 'steady' | 'echo';
 export type CountMode = 'leadin' | 'rests' | 'always';
-export type Timbre = 'pluck' | 'sustain' | 'reed' | 'tranh' | 'tyba';
+export type Timbre = 'flute' | 'violin' | 'sax' | 'guitar' | 'uke' | 'bass' | 'bau' | 'nhi' | 'nguyet' | 'pluck' | 'sustain' | 'reed' | 'tranh' | 'tyba';
 export type Layer = 'click' | 'count' | 'sing' | 'model' | 'accomp';
 export type Vocals = 'main' | 'backing' | 'both';
 export interface PracticeConfig {
@@ -32,6 +33,10 @@ export interface PracticeConfig {
   subdivide: boolean;
   modelInPlay: boolean;
   singInPlay: boolean;
+  followInstrument?: boolean;
+  rhythmOnly?: boolean;
+  melodyOnly?: boolean;
+  tuning?: number[];
   timbre: Timbre;
 }
 export type Payload =
@@ -72,24 +77,28 @@ export function restSpans(perf: Performance, c: PracticeConfig): { t: number; en
   return out;
 }
 
-const lineKey = (n: PerfNote) => JSON.stringify([n.part, n.staff, n.voice]);
+const lineKey = (n: Pick<PerfNote, 'part' | 'staff' | 'voice'>) => JSON.stringify([n.part, n.staff, n.voice]);
 /** Chỉ lấy những bè ghi rõ trong đoạn. Không suy bè thứ hai từ các nốt cùng hợp âm. */
 function vocalLines(score: Score, perf: Performance, cfg: PracticeConfig) {
-  const tracks = new Map<string, PerfNote>();
-  for (const n of perf.notes) if (n.midi !== null && !tracks.has(lineKey(n))) tracks.set(lineKey(n), n);
-  const lead = [...tracks.values()].find((n) => inPractice(cfg, n) && (!cfg.singStaff || cfg.staff || n.staff === cfg.singStaff));
-  const choices = [...tracks.values()].filter((n) => lead && n !== lead).map((n) => {
+  const tracks = new Map<string, Score['notes'][number]>();
+  const present = new Set(perf.notes.filter((n) => n.midi !== null).map(lineKey));
+  for (const n of score.notes) if (n.midi !== null && !tracks.has(lineKey(n))) tracks.set(lineKey(n), n);
+  // Bè có thể vào trễ hoặc được ghi sau lệnh backup. Cố định dòng hát theo khuông và số bè.
+  const ordered = [...tracks.values()].sort((a, b) => a.part - b.part || a.staff - b.staff || a.voice.localeCompare(b.voice, 'en', { numeric: true }));
+  const lead = ordered.find((n) => inPractice(cfg, n) && (!cfg.singStaff || cfg.staff || n.staff === cfg.singStaff));
+  const choices = ordered.filter((n) => lead && n !== lead && present.has(lineKey(n))).map((n) => {
     const p = score.parts[n.part]!;
     return { key: lineKey(n), n, label: [p.name, p.staves > 1 ? 'Khuông ' + n.staff : '', (p.voices[n.staff - 1]?.length ?? 0) > 1 ? 'Bè ' + n.voice : ''].filter(Boolean).join(' · ') };
   });
   const other = choices.find((x) => x.key === cfg.backingLine) ?? choices[0];
   const mode = other ? cfg.vocals ?? 'main' : 'main';
-  const from = (n: PerfNote) => singLine(perf, { ...cfg, part: n.part, staff: n.staff, voice: n.voice });
-  const main = mode === 'main' || !lead ? singLine(perf, cfg) : from(lead);
+  const from = (n: Score['notes'][number]) => singLine(perf, { ...cfg, part: n.part, staff: n.staff, voice: n.voice });
+  const main = lead ? from(lead) : [];
   return { choices, mode, main, backing: other ? from(other.n) : [], selected: other?.key ?? '' };
 }
 
 export class Session {
+  readonly sweeps;
   readonly vocals: ReturnType<typeof vocalLines>;
   readonly perf: Performance;
   readonly rests;
@@ -100,10 +109,12 @@ export class Session {
   private readonly play: Segment;
   constructor(readonly score: Score, readonly cfg: PracticeConfig) {
     this.perf = buildPerformance(score, cfg.from, cfg.to);
-    this.practice = this.perf.notes.filter((n) => inPractice(cfg, n));
-    this.rests = restSpans(this.perf, cfg);
     this.vocals = vocalLines(score, this.perf, cfg);
     this.sing = this.vocals.main;
+    this.practice = cfg.melodyOnly ? this.sing : this.perf.notes.filter((n) => inPractice(cfg, n));
+    const selected = cfg.melodyOnly ? { ...this.perf, notes: this.practice } : this.perf;
+    this.sweeps = cfg.timbre === 'tranh' ? sweeps(selected, cfg.tuning, (n) => inPractice(cfg,n) || !!cfg.followInstrument) : [];
+    this.rests = restSpans(selected, cfg);
     this.count = cfg.countBars ? this.countSegment(cfg.countBars, cfg.from) : null;
     this.demo = this.music('demo');
     this.play = this.music('play');
@@ -133,16 +144,17 @@ export class Session {
   countSegment(bars: number, measure: number): Segment {
     const m = this.score.measures[measure]!, b = beatInfo(m.time), q = tempoAt(this.score, measure);
     const len = (num(b.len) * 60) / q;
-    const extra = m.pickup ? Math.max(0, Math.round(num(sub(m.nominal, m.length)) / num(b.len) - 1e-6)) : 0;
+    const extra = m.pickup ? Math.max(0, num(sub(m.nominal, m.length)) / num(b.len)) : 0;
     const total = bars * b.count + extra;
     const events: Ev[] = [], beats: Beat[] = [];
-    for (let i = 0; i < total; i++) {
+    for (let i = 0; i < total - 1e-9; i++) {
       const n = (i % b.count) + 1, t = i * len;
-      const subs = Array.from({ length: b.subs - 1 }, (_, j) => t + (len * (j + 1)) / b.subs);
-      beats.push({ t, d: len, n, of: b.count, subs, m: -1 });
-      events.push({ id: `c${i}`, t, d: len, layer: 'click', p: { kind: 'click', accent: n === 1 ? 2 : 1 } });
-      if (n <= 12) events.push({ id: `v${i}`, t, d: len, layer: 'count', p: { kind: 'count', n } });
-      if (this.cfg.subdivide) subs.forEach((s, j) => events.push({ id: `c${i}.${j}`, t: s, d: len / b.subs, layer: 'click', p: { kind: 'click', accent: 0 } }));
+      const d = Math.min(len, total * len - t);
+      const subs = Array.from({ length: b.subs - 1 }, (_, j) => t + (len * (j + 1)) / b.subs).filter((s) => s < t + d - 1e-9);
+      beats.push({ t, d, n, of: b.count, subs, m: -1 });
+      events.push({ id: `c${i}`, t, d, layer: 'click', p: { kind: 'click', accent: n === 1 ? 2 : 1 } });
+      if (n <= 12) events.push({ id: `v${i}`, t, d, layer: 'count', p: { kind: 'count', n } });
+      if (this.cfg.subdivide) subs.forEach((s, j) => events.push({ id: `c${i}.${j}`, t: s, d: Math.min(len / b.subs, t + d - s), layer: 'click', p: { kind: 'click', accent: 0 } }));
     }
     events.sort((x, y) => x.t - y.t);
     return { kind: 'count', dur: total * len, events, beats, next: null };
@@ -151,15 +163,29 @@ export class Session {
     const c = this.cfg, p = this.perf, ev: Ev[] = [];
     const student = kind === 'play' && c.mode === 'echo';
     p.beats.forEach((b, i) => {
-      ev.push({ id: `b${i}`, t: b.t, d: b.d, layer: 'click', p: { kind: 'click', accent: b.n === 1 ? 2 : 1 } });
+      if (!b.partial) ev.push({ id: `b${i}`, t: b.t, d: b.d, layer: 'click', p: { kind: 'click', accent: b.n === 1 ? 2 : 1 } });
       if (c.subdivide) b.subs.forEach((s, j) => ev.push({ id: `b${i}.${j}`, t: s, d: b.d / 3, layer: 'click', p: { kind: 'click', accent: 0 } }));
       const resting = this.rests.some((r) => b.t >= r.t - 1e-6 && b.t < r.end - 1e-6);
-      if (b.n <= 12 && (c.countMode === 'always' || (c.countMode === 'rests' && resting))) ev.push({ id: `n${i}`, t: b.t, d: b.d, layer: 'count', p: { kind: 'count', n: b.n } });
+      if (!b.partial && b.n <= 12 && (c.countMode === 'always' || (c.countMode === 'rests' && resting))) ev.push({ id: `n${i}`, t: b.t, d: b.d, layer: 'count', p: { kind: 'count', n: b.n } });
     });
-    for (const n of p.notes) {
+    let lastHit = -1;
+    for (const n of c.melodyOnly ? this.practice : p.notes) {
       const mine = inPractice(c, n);
       if (mine && student && !c.modelInPlay) continue;
-      ev.push({ id: `${mine ? 'm' : 'a'}${n.uid}`, t: n.t, d: n.d, layer: mine ? 'model' : 'accomp', p: n.midi !== null ? { kind: 'tone', midi: n.midi, timbre: mine ? c.timbre : 'pluck', legato: n.legato } : { kind: 'perc', sound: n.perc!.sound } });
+      if (mine && c.rhythmOnly && n.midi !== null) {
+        if (n.t !== lastHit) ev.push({ id: 'hit-' + n.uid, t: n.t, d: n.d, layer: 'model', p: { kind: 'perc', sound: 'snare' } });
+        lastHit = n.t; continue;
+      }
+      ev.push({ id: `${mine ? 'm' : 'a'}${n.uid}`, t: n.t, d: n.d, layer: mine ? 'model' : 'accomp', p: n.midi !== null ? { kind: 'tone', midi: n.midi, timbre: mine || c.followInstrument ? c.timbre : 'pluck', legato: n.legato } : { kind: 'perc', sound: n.perc!.sound } });
+    }
+    // Các dây giữa chỉ thêm tiếng gảy, không đổi thời gian nốt đích hoặc lời hát.
+    for (const {start, end, between} of this.sweeps) {
+      const mine = inPractice(c, start);
+      if (mine && student && !c.modelInPlay) continue;
+      const d = (end.t - start.t) / (between.length + 1);
+      between.forEach((midi, i) => ev.push({ id: 'gliss-' + start.uid + '-' + i,
+        t: start.t + (i+1)*d, d, layer: mine ? 'model' : 'accomp',
+        p: {kind: 'tone', midi, timbre: 'tranh', legato: true} }));
     }
     const { mode, main, backing } = this.vocals;
     const addLine = (notes: PerfNote[], harmony: boolean) => {
@@ -169,9 +195,9 @@ export class Session {
           p: { kind: 'sing', syl: SYLLABLE[nm.step], midi: n.midi!, ...(harmony ? { backing: true } : {}), ...(mode === 'both' && (!student || c.singInPlay) ? { duet: true } : {}) } });
       }
     };
-    if (mode !== 'backing' && (!student || c.singInPlay)) addLine(main, false);
+    if (!c.rhythmOnly && mode !== 'backing' && (!student || c.singInPlay)) addLine(main, false);
     // Ở lượt tự chơi, bè phụ vẫn đệm để người tập tự đảm nhiệm giai điệu chính.
-    if (mode !== 'main') addLine(backing, true);
+    if (!c.rhythmOnly && mode !== 'main') addLine(backing, true);
     ev.sort((a, b) => a.t - b.t);
     return { kind, dur: p.dur, events: ev, beats: p.beats, next: null };
   }

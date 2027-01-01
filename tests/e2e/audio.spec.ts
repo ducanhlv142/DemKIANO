@@ -116,3 +116,9 @@ test('không vỡ tiếng khi mọi lớp cùng phát, và xuất clip WAV', asy
   console.log('Đỉnh biên độ', peak); Object.values(peak).forEach((p) => expect(p).toBeLessThan(1));
 });
 test.afterAll(() => { if (report.length) { mkdirSync('test-results', { recursive: true }); writeFileSync(`test-results/do-am-thanh-${process.pid}.txt`, report.join('\n') + '\n'); } });
+
+for (const timbre of ['flute', 'violin', 'nhi', 'bau', 'sax', 'bass', 'guitar', 'uke', 'nguyet']) {
+  test('Âm sắc ' + timbre + ' đúng cao độ và mốc vào', async ({ page }) => {
+    check(timbre, measure(await render(page, { sample: 'kiem-tra-nhip', layer: 'model', timbre })));
+  });
+}

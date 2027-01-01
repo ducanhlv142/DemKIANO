@@ -1,3 +1,4 @@
+import { Strings } from './Instrument';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { voiceOf, VOICES, type VoiceId } from '../audio/bank';
 import type { Score } from '../model/types';
@@ -36,7 +37,7 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
     void previewClip(voicePick === 'auto' ? autoVoice : voicePick).then((b) => { if (turn.current !== me) return; a.src = URL.createObjectURL(toWav(b)); return a.play(); }).catch(() => undefined);
   };
   const oct = Math.abs(sings.shift) / 12, where = sings.shift ? `${sings.shift < 0 ? 'thấp' : 'cao'} hơn bản nhạc ${oct === 1 ? 'một' : oct === 2 ? 'hai' : oct} quãng tám` : 'đúng quãng tám bản nhạc';
-  const voices = cfg.staff ? part.voices[cfg.staff - 1] ?? [] : [];
+  const voices = cfg.staff || part.staves === 1 ? part.voices[(cfg.staff || 1) - 1] ?? [] : [];
   const minor = score.warnings.filter((w) => !w.severe);
   return (
     <Sheet title="Tùy chỉnh" kind="full" out={out} onClose={onClose} done={null}
@@ -44,8 +45,9 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
       <div className="tabs"><Seg label="Nhóm tùy chỉnh" value={tab} options={TABS.map(([v, n]): [Tab, string] => [v, n])} set={onTab} /></div>
 
       {tab === 'phan' && <>
-        <Group title="Bạn chơi gì" note={prof.note ?? 'Nhạc cụ chỉ đặt sẵn cách nghe, mọi mục khác vẫn đổi được.'}>
+        <Group title="Bạn chơi gì" note={prof.note ?? 'Lựa chọn này cũng áp dụng cho bài mở tiếp theo. Để tự nhận theo tệp, chọn Theo bản nhạc ở màn hình đầu.'}>
           <Pick label="Nhạc cụ" value={prefs.profile} options={PROFILES.map((p) => [p.id, p.name])} set={onProfile} />
+          {prefs.profile === 'tranh' && <Strings value={global.strings} change={(strings) => setGlobal((g) => ({ ...g, strings }))} />}
           <Pick label="Bè" value={cfg.part} options={score.parts.map((p) => [p.index, p.name])} set={onPart} />
           {part.staves > 1 && <Pick label="Khuông" value={cfg.staff} options={[[0, 'Tất cả khuông'], ...Array.from({ length: part.staves }, (_, i): [number, string] => [i + 1, part.staves === 2 ? ['Khuông trên', 'Khuông dưới'][i]! : `Khuông ${i + 1}`])]} set={(v) => setCfg({ staff: v, voice: '' })} hint="Khuông còn lại thành bè đệm" />}
           {voices.length > 1 && <Pick label="Bè trong khuông" value={cfg.voice} options={[['', 'Tất cả'], ...voices.map((v): [string, string] => [v, `Bè ${v}`])]} set={(v) => setCfg({ voice: v })} />}
@@ -53,7 +55,8 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
         </Group>
         {prefs.profile === 'clarinet' && part.transpose === 0 && <p className="hint">Bè này không ghi chuyển âm trong tệp, nên app phát đúng cao độ viết trên khuông.</p>}
         {!part.percussion && <Group title="Tiếng đàn mẫu" note="Âm tổng hợp đơn giản, không mô phỏng nhạc cụ thật.">
-          <Pick label="Âm đàn mẫu" value={cfg.timbre} options={[['sustain', 'Ngân đều'], ['pluck', 'Tắt dần'], ['reed', 'Kiểu kèn dăm'], ['tranh', 'Kiểu đàn tranh'], ['tyba', 'Kiểu đàn tỳ bà']]} set={(v) => setCfg({ timbre: v })} />
+          {prefs.profile !== 'trong' && <Check label="Chỉ đàn giai điệu chính" on={!!cfg.melodyOnly} set={(melodyOnly) => setCfg({ melodyOnly })} hint="Đàn theo một dòng xướng âm, tắt nhạc cụ đệm. Bản gốc và lựa chọn giọng hát được giữ nguyên." />}
+          <Pick label="Âm đàn mẫu" value={cfg.timbre} options={[['sustain', 'Ngân đều'], ['pluck', 'Tắt dần'], ['reed', 'Kiểu kèn dăm'], ['tranh', 'Kiểu đàn tranh'], ['tyba', 'Kiểu đàn tỳ bà'], ['guitar','Guitar'], ['uke','Ukulele'], ['bass','Bass'], ['nguyet','Đàn nguyệt'], ['violin','Violin'], ['flute','Sáo'], ['sax','Saxophone'], ['bau','Đàn bầu'], ['nhi','Đàn nhị']]} set={(v) => setCfg({ timbre: v })} />
         </Group>}
         {minor.length > 0 && <Group title="Ghi chú về bản nhạc"><ul className="hint inset">{minor.map((w) => <li key={w.text + w.measure}>{w.measure === null ? '' : `Ô ${score.measures[w.measure]!.number}: `}{w.text}</li>)}</ul></Group>}
       </>}

@@ -212,8 +212,10 @@ export function parseScore(xml: string): Score {
             const inst = kid(e, 'instrument')?.getAttribute('id') ?? null;
             if (pe2) {
               const step = txt(pe2, 'step') as Step;
-              const octave = Number(txt(pe2, 'octave')), alter = Number(txt(pe2, 'alter') ?? 0);
-              if (!'CDEFGAB'.includes(step) || step.length !== 1 || !Number.isInteger(octave) || !Number.isFinite(alter)) throw new ImportError(`Ô ${mi + 1}, bè "${part.name}": cao độ không hợp lệ.`);
+              const rawOctave = txt(pe2, 'octave'), rawAlter = txt(pe2, 'alter');
+              const octave = rawOctave && /^[0-9]$/.test(rawOctave) ? Number(rawOctave) : NaN;
+              const alter = rawAlter === '' ? NaN : Number(rawAlter ?? 0);
+              if (!step || !'CDEFGAB'.includes(step) || step.length !== 1 || !Number.isInteger(octave) || !Number.isFinite(alter)) throw new ImportError(`Ô ${mi + 1}, bè "${part.name}": cao độ không hợp lệ.`);
               if (!Number.isInteger(alter)) warn(mi, 'Có vi cao độ (1/4 cung); tên nốt được làm tròn khi hiển thị.');
               written = { step, octave, alter };
               const tr = transpose.get(staff) ?? transpose.get(0) ?? { d: 0, c: 0 };
@@ -225,8 +227,13 @@ export function parseScore(xml: string): Score {
               const sound = percSound(inst ? instGm.get(inst) ?? null : null, nm, posn);
               perc = { sound, name: PERC_VN[sound] };
             } else break;
+            const gliss = nota.flatMap((x) => kids(x, 'glissando'));
+            const mark = (kind: string) => {
+              const g = gliss.find((x) => x.getAttribute('type') === kind);
+              return g ? g.getAttribute('number') || '1' : undefined;
+            };
             const ties = kids(e, 'tie').map((t) => t.getAttribute('type'));
-            notes.push({ id: `p${pi}m${mi}n${notes.length}`, part: pi, staff, voice, measure: mi, el, onset, dur, written, sounding, midi, perc, tieStart: ties.includes('start'), tieStop: ties.includes('stop'), legato: depth > 0, fifths });
+            notes.push({ glissStart: mark('start'), glissStop: mark('stop'), id: `p${pi}m${mi}n${notes.length}`, part: pi, staff, voice, measure: mi, el, onset, dur, written, sounding, midi, perc, tieStart: ties.includes('start'), tieStop: ties.includes('stop'), legato: depth > 0, fifths });
             break;
           }
         }

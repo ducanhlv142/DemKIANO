@@ -26,6 +26,16 @@ Ngay trên màn hình đầu, bạn có thể chọn một bài đã lưu hoặc
 - **Chơi theo mẫu** bắt đầu lượt nghe mẫu rồi chuyển sang lượt bạn chơi.
 - **Tập tiếp** mở lại bài gần nhất với đoạn và tốc độ đã lưu.
 
+## Chọn đàn trước khi nhập
+
+Ở **Nhạc cụ của bạn**, chọn đàn hoặc giữ **Theo bản nhạc** để dùng thiết lập của bài. Lựa chọn được lưu trên thiết bị. Khi bạn chọn đàn, app tìm phần phù hợp theo tên trong tệp, sau đó ưu tiên phần có cao độ đầu tiên nếu không có phần trùng tên. Kiểm tra lại ở **Tùy chỉnh → Phần tập → Bè**. Tên phần có thể không đầy đủ. Việc chọn nhạc cụ không chuyển soạn hoặc thay đổi cao độ viết trong file.
+
+- Đàn mẫu và phần đệm có cao độ dùng âm sắc đã chọn. Phần gõ giữ các tiếng gõ ghi trong bản. Nếu chọn trống cho bài có cao độ, app gõ tiết tấu từng thời điểm vào nốt.
+- Bật **Chỉ đàn giai điệu chính** để nghe một dòng của phần tập, tắt phần nhạc cụ đệm. Chọn giọng hát độc lập trong **Âm thanh**. Khi bản có nhiều bè trên cùng khuông, chọn **Bè trong khuông** để xác định dòng tập.
+- Với đàn tranh, thử **Lướt dây đàn tranh**. Mẫu có sẵn dây Đô ngũ cung, 16 dây. Đối với tệp riêng, chọn mẫu dây hoặc nhập từ thấp đến cao như `C4 D4 E4 G4 A4 C5`. Dấu thăng và giáng dùng `#` và `b`.
+- Mô phỏng Á lên và xuống khi có hai nốt liền nhau cùng bè, cùng khuông, có cặp MusicXML `glissando` khớp số và có dây tương ứng. Các tiếng gảy trung gian chia đều theo thời gian giữa hai đầu. Giọng hát vẫn đọc nốt ghi trên bản. Xem lại ký hiệu nếu quét từ ảnh hoặc PDF.
+- Âm sắc là âm tổng hợp để luyện tập. Chưa hỗ trợ chuyển soạn tự động, tự suy thế bấm, nhấn hoặc rung dây.
+
 ## Tập
 
 - **Đoạn:** chọn vài ô để tập đi tập lại.
@@ -34,7 +44,7 @@ Ngay trên màn hình đầu, bạn có thể chọn một bài đã lưu hoặc
 - **Âm thanh:** chỉnh to nhỏ hoặc tắt riêng từng tiếng, chọn trong 9 giọng (6 tổng hợp, 3 từ bản thu). Với bài có nhiều bè, chọn **Chỉ giọng chính**, **Chỉ giọng bè** hoặc **Cả hai**. Chọn riêng người hát và dòng nốt cho bè phụ. Thử bài **Hai khuông trò chuyện**. Khi nghe mẫu rồi tập, bè phụ vẫn hát ở lượt bạn chơi.
 - **Tùy chỉnh** (góc trên bên phải): nhạc cụ, cỡ khuông nhạc, sáu kiểu sân khấu, bàn phím và pedal.
 
-App dùng được với piano, guitar, violin, sáo, clarinet, trống, đàn tranh, đàn tỳ bà và giọng hát. Đã mở app một lần khi có mạng thì sau đó mất mạng vẫn tập được.
+Có các lựa chọn piano, guitar, bass, ukulele, violin, sáo, clarinet, saxophone, trống, đàn tranh, đàn tỳ bà, đàn bầu, đàn nguyệt, đàn nhị, giọng hát và nhạc cụ khác. Đã mở app một lần khi có mạng thì sau đó mất mạng vẫn tập được.
 
 ## Chạy trên máy Windows
 

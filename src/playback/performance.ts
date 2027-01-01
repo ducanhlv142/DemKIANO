@@ -19,7 +19,7 @@ export interface PerfNote {
   t: number; d: number;
   legato: boolean;
 }
-export interface Beat { t: number; d: number; n: number; of: number; subs: number[]; m: number }
+export interface Beat { partial?: boolean; t: number; d: number; n: number; of: number; subs: number[]; m: number }
 export interface PerfMeasure { index: number; occ: number; start: Frac; length: Frac; t: number; d: number; beats: Beat[]; repeated: boolean }
 export interface Performance {
   from: number; to: number;
@@ -62,7 +62,7 @@ export function expandOrder(ms: Measure[], from: number, to: number): { order: n
   return { order, notices };
 }
 
-function measureBeats(m: Measure, start: Frac): { pos: Frac; end: Frac; n: number; of: number; subs: Frac[] }[] {
+function measureBeats(m: Measure, start: Frac): { partial?: boolean; pos: Frac; end: Frac; n: number; of: number; subs: Frac[] }[] {
   const b = beatInfo(m.time);
   const out = [];
   // Ô lấy đà: phách đếm lùi từ vạch cuối ô.
@@ -74,7 +74,7 @@ function measureBeats(m: Measure, start: Frac): { pos: Frac; end: Frac; n: numbe
     if (cmp(e, ZERO) <= 0) continue;
     const subs: Frac[] = [];
     for (let j = 1; j < b.subs; j++) { const s = add(p, frac(b.len.n * j, b.len.d * b.subs)); if (s.n >= 0 && cmp(s, m.length) < 0) subs.push(add(start, s)); }
-    if (p.n >= 0) out.push({ pos: add(start, p), end: add(start, e), n: (k % b.count) + 1, of: b.count, subs });
+    out.push({ ...(p.n < 0 ? { partial: true } : {}), pos: p.n < 0 ? start : add(start, p), end: add(start, e), n: (k % b.count) + 1, of: b.count, subs });
   }
   return out;
 }
@@ -113,7 +113,7 @@ export function buildPerformance(score: Score, from = 0, to = score.measures.len
 
   const measures: PerfMeasure[] = raw.map((r, k) => {
     const end = add(r.start, r.m.length), t = sec(r.start);
-    const beats = measureBeats(r.m, r.start).map((b) => ({ t: sec(b.pos), d: sec(b.end) - sec(b.pos), n: b.n, of: b.of, subs: b.subs.map(sec), m: k }));
+    const beats = measureBeats(r.m, r.start).map((b) => ({ ...(b.partial ? { partial: true } : {}), t: sec(b.pos), d: sec(b.end) - sec(b.pos), n: b.n, of: b.of, subs: b.subs.map(sec), m: k }));
     return { index: r.m.index, occ: r.occ, start: r.start, length: r.m.length, t, d: sec(end) - t, beats, repeated: (occ.get(r.m.index) ?? 1) > 1 };
   });
 
@@ -124,7 +124,7 @@ export function buildPerformance(score: Score, from = 0, to = score.measures.len
     const start = add(r.start, n.onset);
     const end = min(add(start, n.dur), total);
     const t = sec(start);
-    const k = `${n.part}|${n.staff}|${n.midi ?? n.perc?.sound}`;
+    const k = `${n.part}|${n.staff}|${n.voice}|${n.midi ?? n.perc?.sound}`;
     const prev = n.tieStop ? open.get(k) : undefined;
     if (prev && eq(add(prev.start, prev.dur), start)) {
       prev.dur = sub(end, prev.start); prev.d = sec(end) - prev.t; prev.src.push({ note: n, t }); prev.legato = n.legato;

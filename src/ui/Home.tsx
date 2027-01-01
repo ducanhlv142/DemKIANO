@@ -1,3 +1,5 @@
+import { Instrument } from './Instrument';
+import { SAMPLE_BY_PROFILE } from './profiles';
 import { useState, useSyncExternalStore } from 'react';
 import { APP_NAME, VERSION } from '../config';
 import { applyUpdate, install, offline, refreshApp, retryOffline } from '../pwa/offline';
@@ -29,10 +31,10 @@ export function UpdateBar({ onSave }: { onSave(): void }) {
     <span className="pair"><button type="button" className="btn small gold" onClick={() => { onSave(); void applyUpdate().then((m) => { if (m) setMsg(m); }); }}>Cập nhật</button><button type="button" className="btn small" onClick={() => setLater(true)}>Để sau</button></span></div>;
 }
 
-export function Home({ pending, last, onTry, onChoose, onResume, onHelp, onStage, lib }: { pending: string | null; last: LastSong | null; onTry(): void; onChoose(id: string, mode: 'steady' | 'echo'): void; onResume(): void; onHelp(): void; onStage(): void; lib: LibraryProps }) {
+export function Home({ instrument, tuning, onInstrument, onTune, pending, last, onTry, onChoose, onResume, onHelp, onStage, lib }: { instrument: string; tuning?: number[]; onInstrument(id: string): void; onTune(v?: number[]): void; pending: string | null; last: LastSong | null; onTry(): void; onChoose(id: string, mode: 'steady' | 'echo'): void; onResume(): void; onHelp(): void; onStage(): void; lib: LibraryProps }) {
   const [choice, setChoice] = useState('');
   const available = (id: string) => (id === 'pending' && pending) || lib.saved.some((s) => s.key === id) || SAMPLES.some((s) => s.id === id);
-  const selected = available(choice) ? choice : pending ? 'pending' : last && available(last.id) ? last.id : SAMPLES[0]!.id;
+  const selected = available(choice) ? choice : pending ? 'pending' : SAMPLE_BY_PROFILE[instrument] ?? (last && available(last.id) ? last.id : SAMPLES[0]!.id);
   return <div className="home" role="region" aria-label="Màn hình đầu">
     <header className="hometop">
       {/* Tệp logo chính thức, nhúng nguyên để hai chữ K ăn theo màu nền sân khấu */}
@@ -42,6 +44,7 @@ export function Home({ pending, last, onTry, onChoose, onResume, onHelp, onStage
     </header>
     <div className="hero">
       <h1>{APP_NAME}</h1>
+      <Instrument id={instrument} tuning={tuning} change={(id) => { setChoice(''); onInstrument(id); }} tune={onTune} />
       <section className="entry">
         <h2>Nhập bản nhạc</h2>
         <ImportButtons {...lib} />

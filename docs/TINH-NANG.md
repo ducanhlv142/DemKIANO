@@ -27,7 +27,8 @@
 | Ô kết thay đổi (volta) | Có; kể cả khi máy đọc sót số lần hoặc vạch đóng |
 | D.C./D.S./Coda | Chưa làm; app cảnh báo số ô trước khi phát |
 | Gợi ý sửa trường độ | Giữ nguyên kết quả nhận dạng cho tới khi người tập chọn áp dụng ở từng ô. Có thể hoàn tác trước khi lưu |
-| Đàn tranh, đàn tỳ bà | Âm tổng hợp (Karplus–Strong), chưa có rung, nhấn, vê |
+| Chọn nhạc cụ trước khi nhập | Lưu trên thiết bị, ưu tiên bè phù hợp. Chọn Theo bản nhạc để quay lại cách đọc theo tệp. |
+| Đàn tranh, đàn tỳ bà | Dây gảy tổng hợp. Đàn tranh hỗ trợ ngón Á có cặp glissando và dây phù hợp. Chưa có rung, nhấn, vê. |
 | Nốt láy, tremolo, fermata | Chưa làm; có ghi chú trong Tùy chỉnh |
 | Thu giọng trong app, MIDI, micro, chấm điểm, bản viết tay, TAB | Chưa làm |
 

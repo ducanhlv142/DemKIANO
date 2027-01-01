@@ -43,7 +43,9 @@ test('mọi bài mẫu vẽ được, tô đúng nốt, không gọi ra ngoài',
   await page.goto('/#tap');
   await page.getByRole('button', { name: 'Bài nhạc' }).click();
   const names = await page.locator('.songs b').allTextContents(); await page.getByRole('button', { name: 'Đóng', exact: true }).click();
-  expect(names).toHaveLength(9);
+  test.setTimeout(120_000);
+  expect(names).toHaveLength(10);
+  expect(names).toContain('Lướt dây đàn tranh');
   for (const n of names) {
     await openSample(page, n); await play(page);
     await expect(page.locator('.overlay .now').first()).toBeVisible({ timeout: 9000 });

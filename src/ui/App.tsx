@@ -11,7 +11,8 @@ import { num } from '../model/fraction';
 import { setBusy, startOffline } from '../pwa/offline';
 import { beatInfo, tempoAt } from '../playback/performance';
 import { Session, type PracticeConfig } from '../playback/session';
-import { guessProfile, profileOf } from './profiles';
+import { demoStrings } from '../playback/tranh';
+import { guessProfile, profileOf, matchingPart, SAMPLE_BY_PROFILE } from './profiles';
 import { SAMPLES } from './samples';
 import { ScoreView } from './ScoreView';
 import type { Layout } from './scoreLayout';
@@ -55,6 +56,20 @@ function valid(p: SongPrefs | null, s: Score): p is SongPrefs {
 /** Bài mẫu, bài đã lưu trên máy, hoặc bài mới mở chưa lưu */
 type Source = { kind: 'mau'; id: string } | { kind: 'luu' } | { kind: 'tam'; from: 'tep' | 'anh' };
 interface Song { score: Score; prefs: SongPrefs; src: Source }
+// Áp dụng tại một điểm chung cho ảnh, tệp, bài mẫu và thư viện.
+function instrumentSong(song: Song, instrument?: string): Song {
+  const { score, prefs } = song;
+  const current = prefs.cfg;
+  if (!instrument && !current.followInstrument) return song;
+  const part = instrument ? matchingPart(score, instrument) : 0;
+  const p = profileOf(instrument || guessProfile(score.parts[part]!, score));
+  if (instrument && prefs.profile === instrument && current.followInstrument) return song;
+  const singStaff = score.parts[part]!.staves > 1 ? 1 : 0;
+  return { ...song, prefs: { ...prefs, profile: p.id,
+    levels: { ...prefs.levels, sing: { ...prefs.levels.sing, mute: !p.sing } },
+    cfg: { ...current, part, melodyOnly: false, staff: 0, voice: '', singStaff, backingLine: undefined,
+      followInstrument: !!instrument, timbre: p.timbre, countMode: p.countMode } } };
+}
 const TRY = 'sao-vao-lai';
 function openSample(id: string): Song { const s = SAMPLES.find((x) => x.id === id) ?? SAMPLES[0]!; return open(s.xml, { kind: 'mau', id: s.id }, s.from, s.to); }
 const atPractice = () => location.hash === '#tap';
@@ -68,7 +83,7 @@ const DOCK: Partial<Record<Panel, string>> = { range: 'Đoạn tập', tempo: 'T
 
 export function App() {
   const [global, setGlobal] = useState<GlobalPrefs>(() => ({ ...GLOBAL, ...store.get<GlobalPrefs>('chung') }));
-  const [song, setSong] = useState<Song>(() => openSample(global.last?.kind === 'mau' ? global.last.id : TRY));
+  const [song, setSong] = useState<Song>(() => instrumentSong(openSample(global.last?.kind === 'mau' ? global.last.id : TRY), global.instrument));
   const [home, setHome] = useState(() => !atPractice()), [saved, setSaved] = useState<SavedSong[]>([]), [note, setNote] = useState(''), [hideSave, setHideSave] = useState(false);
   /** Tải lại trang giữa lúc tập bài đã lưu: bài nằm trong kho nên phải chờ đọc ra, chưa được ghi đè "bài gần nhất". */
   const [booting, setBooting] = useState(() => atPractice() && global.last?.kind === 'luu');
@@ -89,7 +104,11 @@ export function App() {
   const { cfg, scale, levels } = prefs;
   const overlay = useRef<HTMLDivElement>(null), hud = useRef<HTMLDivElement>(null), fileInput = useRef<HTMLInputElement>(null);
 
-  const session = useMemo(() => new Session(score, global.names === 'so' ? { ...cfg, nameBy: 'number' } : cfg), [score, cfg, global.names]);
+  const demoTuning = src.kind === 'mau' && src.id === 'tranh-luot-day';
+  const session = useMemo(() => new Session(score, { ...cfg, melodyOnly: cfg.melodyOnly && !score.parts[cfg.part]!.percussion, rhythmOnly: prefs.profile === 'trong' && !score.parts[cfg.part]!.percussion,
+    nameBy: global.names === 'so' ? 'number' : cfg.nameBy,
+    tuning: global.strings ?? (demoTuning ? demoStrings(16) : undefined),
+  }), [score, cfg, global.names, global.strings, demoTuning, prefs.profile]);
   const midis = useMemo(() => session.sing.map((n) => n.midi!), [session]);
   const voice = VOICES.some((v) => v.id === global.voicePick) ? (global.voicePick as VoiceId) : pickVoice(midis);
   const shift = global.singOctave === 'goc' ? 0 : octaveFor(voice, midis);
@@ -118,9 +137,9 @@ export function App() {
 
   const goPractice = useCallback(() => { setHome(false); if (!atPractice()) history.pushState({ tap: 1 }, '', '#tap'); }, []);
   const load = useCallback((make: () => Song, then: 'phat' | 'mo-lai' = 'mo-lai') => {
-    try { const s = make(); leave(); next.current = then; setSong(s); setError(null); setPicking(null); setPanel('none'); setNote(''); setHideSave(false); goPractice(); return true; }
+    try { const s = instrumentSong(make(), global.instrument); leave(); next.current = then; setSong(s); setError(null); setPicking(null); setPanel('none'); setNote(''); setHideSave(false); goPractice(); return true; }
     catch (e) { setPanel('none'); goPractice(); setError(e instanceof ImportError ? { text: e.message, hint: e.hint } : { text: `Không đọc được tệp: ${e instanceof Error ? e.message : String(e)}` }); return false; }
-  }, [leave, goPractice, setPanel]);
+  }, [leave, goPractice, setPanel, global.instrument]);
   // Chạy sau hiệu ứng của bộ phát, khi bộ phát đã nhận bài mới
   useEffect(() => {
     const todo = next.current; if (home || !todo) return; next.current = null;
@@ -162,6 +181,8 @@ export function App() {
   };
   const tryNow = () => {
     unlock();
+    const selected = SAMPLE_BY_PROFILE[global.instrument ?? ''];
+    if (selected) { choosePractice(selected, 'echo'); return; }
     load(() => { const s = openSample(TRY), d = defaults(s.score, 0, s.prefs.cfg.from, s.prefs.cfg.to), x = SAMPLES.find((q) => q.id === TRY)!; return { ...s, prefs: { ...d, levels: s.prefs.levels, zoom: s.prefs.zoom, cfg: { ...d.cfg, from: x.from! - 1, to: x.to! - 1, mode: 'echo' } } }; }, 'phat');
   };
   useEffect(() => {
@@ -213,7 +234,12 @@ export function App() {
   const bpm = (base * scale) / perBeat, unit = bi.compound ? '♩.' : { 4: '𝅝', 2: '𝅗𝅥', 1: '♩', 0.5: '♪' }[perBeat] ?? '♩';
   const no = (i: number) => score.measures[i]!.number;
   const severe = score.warnings.filter((w) => w.severe);
+  const sourcePart = score.parts[cfg.part]!;
+  const sourceId = guessProfile(sourcePart, score);
   const notes = [
+    ...(prefs.profile === 'trong' && !sourcePart.percussion ? ['Tệp thiếu phần trống. Phát tiết tấu nốt bằng tiếng gõ, không tự tạo điệu trống.'] : []),
+    ...(global.instrument && sourceId !== 'khac' && sourceId !== prefs.profile ?
+      [`Đang tập phần ${sourcePart.name} với lựa chọn ${profileOf(prefs.profile).name}. Giữ nguyên nốt và chuyển âm của tệp. Đổi bè trong Tùy chỉnh → Phần tập.`] : []),
     ...severe.map((w) => (w.measure === null ? w.text : `Ô ${no(w.measure)}: ${w.text}`)), ...session.perf.notices,
     ...(outside && !levels.sing.mute ? [`${outside} nốt nằm ngoài tầm giọng ${voiceOf(voice).name} đã đo; các nốt đó phát bằng tiếng đàn dẫn, không có lời.`] : []),
     ...(player.voiceError ? [player.voiceError] : []),
@@ -235,7 +261,7 @@ export function App() {
     onRemove: (s) => { void library.remove(s.key).then(reload); if (s.key === score.key) setSong((c) => ({ ...c, src: { kind: 'tam', from: s.source } })); if (global.last?.id === s.key) setGlobal((g) => ({ ...g, last: null })); },
   };
   const toLab = (from: Panel) => { leave(); setPanel('lab', from); };
-  const canAccomp = score.notes.some((n) => n.part !== cfg.part) || (score.parts[cfg.part]!.staves > 1 && cfg.staff !== 0);
+  const canAccomp = !cfg.melodyOnly && session.perf.notes.length > session.practice.length;
 
   return (
     <div className="app" data-stage={stage.id} data-motion={global.motion} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
@@ -243,7 +269,7 @@ export function App() {
       <Stage key={stage.id} id={stage.id} live />
       <div className="bar" inert={home}>
         <button type="button" className="round flat" aria-label="Về màn hình đầu" onClick={goHome}><Icon n="back" /></button>
-        <button type="button" className="title" aria-label={`Bài nhạc: ${score.title}`} aria-expanded={panel === 'songs'} onClick={() => setPanel(panel === 'songs' ? 'none' : 'songs')}><b>{score.title}</b><Icon n="down" /></button>
+        <button type="button" className="title" aria-label={`Bài nhạc: ${score.title}`} aria-expanded={panel === 'songs'} onClick={() => setPanel(panel === 'songs' ? 'none' : 'songs')}><b>{global.instrument ? profileOf(prefs.profile).name + ' · ' : ''}{score.title}</b><Icon n="down" /></button>
         <button type="button" className="round flat" aria-label="Tùy chỉnh" aria-expanded={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}><Icon n="sliders" /></button>
       </div>
       <div className="hud" ref={hud} data-testid="hud" data-kind="idle" inert={home}>
@@ -284,7 +310,9 @@ export function App() {
 
       <input ref={fileInput} type="file" hidden accept=".musicxml,.xml,.mxl" data-testid="file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
       <Curtain key={`man-${stage.id}`} id={stage.id} open={!home} />
-      {home && <Home pending={src.kind === 'tam' ? score.title : null} last={global.last} onTry={tryNow} onChoose={choosePractice} onResume={() => { unlock(); void resume(); }} onHelp={() => setPanel('help')} onStage={() => setPanel('stage')} lib={lib} />}
+      {home && <Home instrument={global.instrument ?? ''} tuning={global.strings}
+        onInstrument={(instrument) => { setGlobal((g) => ({ ...g, instrument })); setSong((s) => instrumentSong(s, instrument)); }}
+        onTune={(strings) => setGlobal((g) => ({ ...g, strings }))} pending={src.kind === 'tam' ? score.title : null} last={global.last} onTry={tryNow} onChoose={choosePractice} onResume={() => { unlock(); void resume(); }} onHelp={() => setPanel('help')} onStage={() => setPanel('stage')} lib={lib} />}
 
       {show && ['songs', 'settings', 'help', 'stage', 'lab'].includes(show) && <div className={`veil${out ? ' out' : ''}`} onClick={close} />}
       {show === 'songs' && <Sheet title="Bài nhạc" kind="full" out={out} onClose={close} done="Đóng">
@@ -293,8 +321,10 @@ export function App() {
         <Library {...lib} />
       </Sheet>}
       {show === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} sings={{ voice, shift, outside: outOfRange(midis, voice, shift), total: midis.length, error: player.voiceError }} playing={playing} out={out} tab={tab} onTab={setTab} onStage={() => setPanel('stage', 'settings')} onLab={() => toLab('settings')} onHelp={() => setPanel('help', 'settings')} onClose={close}
-        onProfile={(id) => { const p = profileOf(id); patch((x) => ({ ...x, profile: id, levels: { ...x.levels, sing: { ...x.levels.sing, mute: !p.sing } }, cfg: { ...x.cfg, timbre: p.timbre, countMode: p.countMode } })); }}
-        onPart={(i) => patch((x) => { const d = defaults(score, i, x.cfg.from, x.cfg.to); return { ...x, profile: d.profile, levels: { ...x.levels, sing: { ...x.levels.sing, mute: d.levels.sing.mute } }, cfg: { ...x.cfg, part: i, staff: 0, voice: '', singStaff: d.cfg.singStaff, timbre: d.cfg.timbre, countMode: d.cfg.countMode } }; })}
+        onProfile={(id) => { const p = profileOf(id); setGlobal((g) => ({ ...g, instrument: id })); patch((x) => ({ ...x, profile: id, levels: { ...x.levels, sing: { ...x.levels.sing, mute: !p.sing } }, cfg: { ...x.cfg, melodyOnly: false, followInstrument: true, timbre: p.timbre, countMode: p.countMode } })); }}
+        onPart={(i) => patch((x) => { const d = defaults(score, i, x.cfg.from, x.cfg.to);
+          if (global.instrument) return { ...x, cfg: { ...x.cfg, melodyOnly: false, part: i, staff: 0, voice: '', singStaff: d.cfg.singStaff, backingLine: undefined } };
+          return { ...x, profile: d.profile, levels: { ...x.levels, sing: { ...x.levels.sing, mute: d.levels.sing.mute } }, cfg: { ...x.cfg, melodyOnly: false, part: i, staff: 0, voice: '', singStaff: d.cfg.singStaff, timbre: d.cfg.timbre, countMode: d.cfg.countMode } }; })}
         onClear={() => { leave(); store.clear(); setSaved([]); setGlobal(GLOBAL); setSong({ score, src: src.kind === 'luu' ? { kind: 'tam', from: 'tep' } : src, prefs: defaults(score, 0, 0, score.measures.length - 1) }); library.clear().catch(() => setError({ text: 'Trình duyệt chưa cho xóa các bài đã lưu.', hint: 'Hãy đóng các tab khác của app rồi thử lại.' })); }} />}
       {show === 'help' && <Help out={out} onClose={close} onBack={back === 'none' ? undefined : () => setPanel(back)} />}
       {show === 'stage' && <Sheet title="Sân khấu" kind="full" out={out} onClose={close} onBack={back === 'none' ? undefined : () => setPanel(back)}><p className="hint">Chạm để đổi ngay, kể cả khi đang phát. Khuông nhạc luôn giữ nền sáng để dễ đọc.</p><StageGrid value={stage.id} onPick={setStage} /></Sheet>}

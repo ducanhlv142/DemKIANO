@@ -63,7 +63,9 @@ export class Painter {
     const until = (to: number) => beats.filter((b) => b.t > t + 1e-6 && b.t < to - 1e-6).length + 1;
     let main: string, sub = '', state = '', hold = 0;
     if (!seg) { main = chordName(next, s); sub = 'Nốt đầu tiên'; }
-    else if (seg.kind === 'count') { const k = beats.length - bi; main = chordName(next, s); sub = `Vào sau ${k} phách`; state = 'ready'; if (next[0] && next[0].t > 0) sub = `Còn ${k} phách đếm, sau đó nghỉ rồi mới vào`; }
+    else if (seg.kind === 'count') { const first = beats[0]!, last = beats.at(-1)!;
+      const fraction = last.d / first.d;
+      const k = fraction < 0.9999 ? Number((beats.length - bi - 1 + fraction).toFixed(2)).toLocaleString('vi') : beats.length - bi; main = chordName(next, s); sub = `Vào sau ${k} phách`; state = 'ready'; if (next[0] && next[0].t > 0) sub = `Còn ${k} phách đếm, sau đó nghỉ rồi mới vào`; }
     else if (rest) {
       const k = rest.next ? until(rest.end) : 0;
       main = rest.next ? chordName(mine.filter((n) => n.t === rest.next!.t), s) : 'Nghỉ';
@@ -74,6 +76,8 @@ export class Painter {
       main = chordName(now, s); const n = now[0];
       if (n) { hold = 1 - (t - n.t) / n.d; const k = until(Math.max(...now.map((x) => x.t + x.d))); sub = `Ngân còn ${k} phách`; }
     }
+    const sweep = s.sweeps.find((x) => (now.length ? now : next).includes(x.start));
+    if (sweep) sub = (sweep.up ? 'Á lên ↑' : 'Á xuống ↓') + ' · ' + chordName([sweep.end], s);
     this.say(q('main'), main); set(q('sub'), sub); mark('long', String(main.length > 11));
     mark('state', state);
     q('hold')!.style.transform = `scaleX(${hold})`;
