@@ -22,13 +22,13 @@
 | Thêm vào màn hình chính iPhone, Android; Safari; chế độ máy bay | Chưa xác minh |
 | Đọc ảnh và PDF bản in, vào tập ngay, xem và sửa từng ô khi muốn | Thử nghiệm: đã chạy với Audiveris thật; chưa thử ảnh chụp bằng điện thoại thật |
 | Đọc nhạc số (1 2 3) từ ảnh và PDF bản in, tự phân biệt với nhạc nốt, không cần tải mô hình | Đã kiểm chứng trên trang tự soạn; bản in thật đo trong `STATUS.md`. Chưa đọc được bản viết tay, số khoanh tròn; hai bè và nốt láy còn hay sai |
-| Đọc nốt theo Đồ Rê Mi (mặc định) hoặc theo số 1 2 3 với mọi bài | Đã kiểm chứng. Khi chọn số, màn hình hiện số, giọng hát đọc 1 là Đồ; chưa có giọng đọc "một, hai, ba" |
+| Đọc nốt theo Đô Rê Mi (mặc định) hoặc theo số 1 2 3 với mọi bài | Đã kiểm chứng. Khi chọn số, màn hình hiện số, giọng hát đọc 1 là Đô; chưa có giọng đọc "một, hai, ba" |
 | Pedal, tai nghe Bluetooth | Chưa xác minh |
 | Ô kết thay đổi (volta) | Có; kể cả khi máy đọc sót số lần hoặc vạch đóng |
 | D.C./D.S./Coda | Chưa làm; app cảnh báo số ô trước khi phát |
 | Gợi ý sửa trường độ | Giữ nguyên kết quả nhận dạng cho tới khi người tập chọn áp dụng ở từng ô. Có thể hoàn tác trước khi lưu |
 | Chọn nhạc cụ trước khi nhập | Lưu trên thiết bị, ưu tiên bè phù hợp. Chọn Theo bản nhạc để quay lại cách đọc theo tệp. |
-| Đàn tranh, đàn tỳ bà | Dây gảy tổng hợp. Đàn tranh hỗ trợ ngón Á có cặp glissando và dây phù hợp. Chưa có rung, nhấn, vê. |
+| Đàn tranh, đàn tỳ bà | V1 chỉ đọc nốt trên bản. Không gảy thêm nốt lướt hoặc phát đàn mẫu. |
 | Nốt láy, tremolo, fermata | Chưa làm; có ghi chú trong Tùy chỉnh |
 | Thu giọng trong app, MIDI, micro, chấm điểm, bản viết tay, TAB | Chưa làm |
 

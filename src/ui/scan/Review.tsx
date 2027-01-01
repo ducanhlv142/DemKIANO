@@ -83,9 +83,9 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
     // Tạo ngay trong lúc bấm để trình duyệt cho phát sau khi dựng tiếng xong
     const el = (audio.current = new Audio());
     try {
-      const s = new Session(score, { from: a, to: b, mode: 'steady', loop: false, countBars: guide ? 1 : 0, recount: false, demoOnce: false, part: P, staff: 0, voice: '', singStaff: two ? 1 : 0, chordPick: 'high', nameBy: 'written', countMode: score.parts[P]!.percussion ? 'always' : 'rests', subdivide: false, modelInPlay: false, singInPlay: false, timbre: 'pluck' });
+      const s = new Session(score, { readingOnly: true, from: a, to: b, mode: 'steady', loop: false, countBars: guide ? 1 : 0, recount: false, demoOnce: false, part: P, staff: 0, voice: '', singStaff: two ? 1 : 0, chordPick: 'high', nameBy: 'written', countMode: score.parts[P]!.percussion ? 'always' : 'rests', subdivide: false, modelInPlay: false, singInPlay: false, timbre: 'pluck' });
       const voice = VOICES.some((v) => v.id === voicePick) ? (voicePick as VoiceId) : pickVoice(s.sing.map((x) => x.midi!)), say = (vol: number) => ({ vol, mute: !guide });
-      const wav = toWav(await renderOffline([s.at(0), s.at(1)].filter((x) => x !== null), { voice, shift: octaveFor(voice, s.sing.map((x) => x.midi!)), levels: { click: on(0.6), count: say(0.85), sing: say(0.8), model: on(0.55), accomp: on(0.5) } }));
+      const wav = toWav(await renderOffline([s.at(0), s.at(1)].filter((x) => x !== null), { voice, shift: octaveFor(voice, s.sing.map((x) => x.midi!)), levels: { click: on(0.6), count: say(0.85), sing: on(0.8), model: on(0), accomp: on(0) } }));
       if (turn.current !== me) return;
       el.src = url.current = URL.createObjectURL(wav); el.onended = hush; await el.play(); if (turn.current === me) setSound('phat');
     } catch (e) { if (turn.current === me) { hush(); setMsg(`Không phát được: ${e instanceof Error ? e.message : String(e)}`); } }
@@ -128,7 +128,7 @@ export function Review({ input, voicePick, onUse, onBack }: { input: ReviewInput
         {doubts[m]!.length > 0 && <ul className="doubt" data-testid="doubt">{doubts[m]!.map((d) => <li key={d}>{d}</li>)}</ul>}
         {snap.guess[m] && <div className="guess" data-testid="guess"><p><b>Gợi ý chưa áp dụng</b> · {snap.guess[m].text.join('; ')}.</p><button type="button" className="btn small" onClick={applySuggestion}>Áp dụng cho ô này</button><button type="button" className="btn small" onClick={dismiss}>Giữ nguyên</button></div>}
         <div className="acts">{sound ? <button type="button" onClick={hush}>{sound === 'dung' ? 'Đang dựng tiếng, bấm để thôi' : 'Dừng nghe'}</button> : <><button type="button" onClick={() => void listen(m, m)}>Nghe ô này</button><button type="button" onClick={() => void listen(line.a, line.b)}>Nghe cả dòng</button><button type="button" onClick={() => void listen(m, n - 1)}>Nghe từ đây tới hết</button></>}
-          <label className="keep"><input type="checkbox" checked={guide} onChange={(e) => { setGuide(e.target.checked); hush(); }} /> Có đếm và đọc nốt</label></div>
+          <label className="keep"><input type="checkbox" checked={guide} onChange={(e) => { setGuide(e.target.checked); hush(); }} /> Đếm vào trước khi đọc</label></div>
         <button type="button" className="btn yes" onClick={approve}><Icon n="check" />Ô này đúng</button>
         {msg && <p className="hint" role="status">{msg}</p>}
         {score && <>

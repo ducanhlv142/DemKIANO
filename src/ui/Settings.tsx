@@ -1,4 +1,3 @@
-import { Strings } from './Instrument';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { voiceOf, VOICES, type VoiceId } from '../audio/bank';
 import type { Score } from '../model/types';
@@ -47,32 +46,27 @@ export function Settings({ score, prefs, patch, setCfg, global, setGlobal, autoV
       {tab === 'phan' && <>
         <Group title="Bạn chơi gì" note={prof.note ?? 'Lựa chọn này cũng áp dụng cho bài mở tiếp theo. Để tự nhận theo tệp, chọn Theo bản nhạc ở màn hình đầu.'}>
           <Pick label="Nhạc cụ" value={prefs.profile} options={PROFILES.map((p) => [p.id, p.name])} set={onProfile} />
-          {prefs.profile === 'tranh' && <Strings value={global.strings} change={(strings) => setGlobal((g) => ({ ...g, strings }))} />}
           <Pick label="Bè" value={cfg.part} options={score.parts.map((p) => [p.index, p.name])} set={onPart} />
-          {part.staves > 1 && <Pick label="Khuông" value={cfg.staff} options={[[0, 'Tất cả khuông'], ...Array.from({ length: part.staves }, (_, i): [number, string] => [i + 1, part.staves === 2 ? ['Khuông trên', 'Khuông dưới'][i]! : `Khuông ${i + 1}`])]} set={(v) => setCfg({ staff: v, voice: '' })} hint="Khuông còn lại thành bè đệm" />}
-          {voices.length > 1 && <Pick label="Bè trong khuông" value={cfg.voice} options={[['', 'Tất cả'], ...voices.map((v): [string, string] => [v, `Bè ${v}`])]} set={(v) => setCfg({ voice: v })} />}
+          {part.staves > 1 && <Pick label="Khuông" value={cfg.staff} options={[[0, 'Tất cả khuông'], ...Array.from({ length: part.staves }, (_, i): [number, string] => [i + 1, part.staves === 2 ? ['Khuông trên', 'Khuông dưới'][i]! : `Khuông ${i + 1}`])]} set={(v) => setCfg({ staff: v, voice: '' })} hint="Chọn giọng bè trong Âm thanh" />}
+          {voices.length > 1 && <Pick label="Bè trong khuông" value={cfg.voice} options={[['', 'Tự chọn'], ...voices.map((v): [string, string] => [v, `Bè ${v}`])]} set={(v) => setCfg({ voice: v })} />}
           {score.parts.length > 1 && <Check label="Chỉ hiện khuông của bè này" on={prefs.soloView} set={(v) => patch((p) => ({ ...p, soloView: v }))} />}
         </Group>
         {prefs.profile === 'clarinet' && part.transpose === 0 && <p className="hint">Bè này không ghi chuyển âm trong tệp, nên app phát đúng cao độ viết trên khuông.</p>}
-        {!part.percussion && <Group title="Tiếng đàn mẫu" note="Âm tổng hợp đơn giản, không mô phỏng nhạc cụ thật.">
-          {prefs.profile !== 'trong' && <Check label="Chỉ đàn giai điệu chính" on={!!cfg.melodyOnly} set={(melodyOnly) => setCfg({ melodyOnly })} hint="Đàn theo một dòng xướng âm, tắt nhạc cụ đệm. Bản gốc và lựa chọn giọng hát được giữ nguyên." />}
-          <Pick label="Âm đàn mẫu" value={cfg.timbre} options={[['sustain', 'Ngân đều'], ['pluck', 'Tắt dần'], ['reed', 'Kiểu kèn dăm'], ['tranh', 'Kiểu đàn tranh'], ['tyba', 'Kiểu đàn tỳ bà'], ['guitar','Guitar'], ['uke','Ukulele'], ['bass','Bass'], ['nguyet','Đàn nguyệt'], ['violin','Violin'], ['flute','Sáo'], ['sax','Saxophone'], ['bau','Đàn bầu'], ['nhi','Đàn nhị']]} set={(v) => setCfg({ timbre: v })} />
-        </Group>}
         {minor.length > 0 && <Group title="Ghi chú về bản nhạc"><ul className="hint inset">{minor.map((w) => <li key={w.text + w.measure}>{w.measure === null ? '' : `Ô ${score.measures[w.measure]!.number}: `}{w.text}</li>)}</ul></Group>}
       </>}
 
-      {tab === 'xuong' && (part.percussion ? <p className="empty">Bè này là bộ gõ nên không có tên nốt để hát.</p> : <>
+      {tab === 'xuong' && (part.percussion || prefs.profile === 'trong' ? <p className="empty">Bè này là bộ gõ nên không có tên nốt để hát.</p> : <>
         <Group title="Giọng hát">
           <Pick label="Giọng" value={global.voicePick} options={[['auto', `Tự chọn (${voiceOf(autoVoice).name})`], ...VOICES.map((v): [VoiceId, string] => [v.id, v.name])]} set={pickVoice} hint="Dùng cho mọi bài, giọng đếm đổi theo" />
           <Go label="Nghe thử để so các giọng" onClick={onLab} />
         </Group>
-        <p className="hint" role="status" data-testid="sings">{sings.error ?? `Đang dùng ${voiceOf(sings.voice).name}, hát ${where}.${sings.outside ? ` ${sings.outside}/${sings.total} nốt ngoài tầm giọng, chỉ có tiếng đàn dẫn.` : ''}`}</p>
-        <Group title="Cách đọc nốt" note={global.names === 'so' ? 'Màn hình hiện 1 2 3 4 5 6 7 theo giọng của bài. Giọng hát đọc 1 là Đồ, 2 là Rê, 3 là Mi, như cách xướng nhạc số.' : 'Nốt thăng, giáng hát bằng tên gốc nhưng đúng cao độ; dấu ♯ ♭ hiện trên màn hình.'}>
-          <Line label="Đọc theo"><Seg label="Đọc theo" value={global.names} options={[['doremi', 'Đồ Rê Mi'], ['so', 'Số 1 2 3']]} set={(names) => setGlobal((g) => ({ ...g, names }))} /></Line>
+        <p className="hint" role="status" data-testid="sings">{sings.error ?? `Đang dùng ${voiceOf(sings.voice).name}, hát ${where}.${sings.outside ? ` ${sings.outside}/${sings.total} nốt ngoài tầm giọng sẽ không được hát.` : ''}`}</p>
+        <Group title="Cách đọc nốt" note={global.names === 'so' ? 'Màn hình hiện 1 2 3 4 5 6 7 theo giọng của bài. Giọng hát đọc 1 là Đô, 2 là Rê, 3 là Mi, như cách xướng nhạc số.' : 'Nốt thăng, giáng hát bằng tên gốc nhưng đúng cao độ; dấu ♯ ♭ hiện trên màn hình.'}>
+          <Line label="Đọc theo"><Seg label="Đọc theo" value={global.names} options={[['doremi', 'Đô Rê Mi'], ['so', 'Số 1 2 3']]} set={(names) => setGlobal((g) => ({ ...g, names }))} /></Line>
         </Group>
         <Group title="Hát nốt nào">
-          <Pick label="Hát ở quãng tám" value={global.singOctave} options={[['vua', 'Vừa giọng, rõ lời'], ['goc', 'Đúng bản nhạc']]} set={(singOctave) => setGlobal((g) => ({ ...g, singOctave }))} hint="Đàn mẫu luôn đúng quãng tám bản nhạc" />
-          {part.staves > 1 && cfg.staff === 0 && <Pick label="Hát theo khuông" value={cfg.singStaff} options={[[0, 'Mọi khuông'], [1, 'Khuông trên'], [2, 'Khuông dưới']]} set={(v) => setCfg({ singStaff: v })} />}
+          <Pick label="Hát ở quãng tám" value={global.singOctave} options={[['vua', 'Vừa giọng, rõ lời'], ['goc', 'Đúng bản nhạc']]} set={(singOctave) => setGlobal((g) => ({ ...g, singOctave }))} hint="Giữ nguyên tên nốt. Vừa giọng có thể dời cả dòng theo quãng tám." />
+          {part.staves > 1 && cfg.staff === 0 && <Pick label="Hát theo khuông" value={cfg.singStaff} options={[[0, 'Tự chọn'], ...Array.from({length: part.staves}, (_,i): [number,string] => [i+1, 'Khuông ' + (i+1)])]} set={(v) => setCfg({ singStaff: v })} />}
           <Pick label="Khi có hợp âm, hát" value={cfg.chordPick} options={[['high', 'Nốt cao nhất'], ['low', 'Nốt thấp nhất']]} set={(v) => setCfg({ chordPick: v })} />
           {global.names === 'doremi' && cfg.nameBy !== 'number' && <Pick label="Gọi tên nốt theo" value={cfg.nameBy} options={[['written', 'Nốt viết trên khuông'], ['sounding', 'Âm vang thật']]} set={(v) => setCfg({ nameBy: v })} hint={part.transpose ? `Bè này chuyển âm ${part.transpose > 0 ? '+' : '−'}${Math.abs(part.transpose)} bán âm` : 'Chỉ khác nhau với nhạc cụ chuyển âm'} />}
         </Group>

@@ -43,12 +43,12 @@ export class LiveMixer implements Clock {
       err = `Không tải được giọng ${voiceOf(id).name}: ${say(e)}.`;
       for (const d of ['nu', 'nam'] as const) if (!this.bank.voices.has(d)) try { this.bank.voices.set(d, await loadVoice(this.ctx, d)); } catch { /* thử giọng kia */ }
       const alt = (['nu', 'nam'] as const).find((d) => this.bank.voices.has(d));
-      err += alt ? ` Đang hát bằng ${voiceOf(alt).name}.` : ' Đang dùng âm dẫn cao độ, chưa phải xướng âm.'; id = alt ?? id;
+      err += alt ? ` Đang hát bằng ${voiceOf(alt).name}.` : ' Chỉ còn tiếng phách và giọng đếm.'; id = alt ?? id;
     }
     if (this.want !== asked) return; // người dùng đã chọn giọng khác trong lúc chờ
     if (backing && !this.bank.voices.has(backing.voice)) {
       try { this.bank.voices.set(backing.voice, await loadVoice(this.ctx, backing.voice)); }
-      catch (e) { err = (err ?? '') + ' Không tải được giọng bè. Dùng âm dẫn cho bè phụ. ' + say(e); }
+      catch (e) { err = (err ?? '') + ' Không tải được giọng bè. Bè phụ tạm im. ' + say(e); }
     }
     if (this.want !== asked) return;
     this.m.backing = backing;

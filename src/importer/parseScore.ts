@@ -99,10 +99,12 @@ export function parseScore(xml: string): Score {
 
     els.slice(0, nMeasures).forEach((me, mi) => {
       let pos = ZERO, end = ZERO, chordOnset = ZERO, el = -1;
+      let chordBase: Frac | undefined;
       const q = (s: string | undefined, where: string): Frac => {
         if (!divisions) throw new ImportError(`Ô ${mi + 1}, bè "${part.name}": thiếu <divisions> trước nốt đầu tiên.`);
         let v: Frac;
         try { v = parseFrac(s ?? ''); } catch { throw new ImportError(`Ô ${mi + 1}, bè "${part.name}": trường độ của ${where} không hợp lệ ("${s ?? ''}").`); }
+        if (v.n === 0) throw new ImportError(`Ô ${mi + 1}, bè "${part.name}": trường độ bằng 0.`);
         if (v.n < 0) throw new ImportError(`Ô ${mi + 1}, bè "${part.name}": trường độ âm.`);
         return frac(v.n * divisions.d, v.d * divisions.n);
       };
@@ -137,8 +139,8 @@ export function parseScore(xml: string): Score {
             if (kids(e, 'measure-style').some((s) => kid(s, 'measure-repeat') || kid(s, 'slash') || kid(s, 'beat-repeat'))) warn(mi, 'Ký hiệu lặp ô hoặc gạch chéo chưa được phát ra tiếng.', true);
             break;
           }
-          case 'backup': pos = sub(pos, q(txt(e, 'duration'), '<backup>')); if (pos.n < 0) { warn(mi, 'Lệnh <backup> lùi quá đầu ô.', true); pos = ZERO; } break;
-          case 'forward': pos = add(pos, q(txt(e, 'duration'), '<forward>')); end = max(end, pos); break;
+          case 'backup': chordBase = undefined; pos = sub(pos, q(txt(e, 'duration'), '<backup>')); if (pos.n < 0) { warn(mi, 'Lệnh <backup> lùi quá đầu ô.', true); pos = ZERO; } break;
+          case 'forward': chordBase = undefined; pos = add(pos, q(txt(e, 'duration'), '<forward>')); end = max(end, pos); break;
           case 'direction':
           case 'sound': {
             const sound = e.localName === 'sound' ? e : kid(e, 'sound');
@@ -188,11 +190,15 @@ export function parseScore(xml: string): Score {
           case 'note': {
             el++;
             if (notes.length > LIMITS.notes) throw new ImportError('Bản nhạc có quá nhiều nốt.');
-            const staff = Number(txt(e, 'staff') ?? 1) || 1;
+            const staff = Number(txt(e, 'staff') ?? 1);
+            if (!Number.isInteger(staff) || staff < 1 || staff > 128) throw new ImportError(`Ô ${mi+1}: số khuông không hợp lệ.`);
             const voice = txt(e, 'voice') ?? '1';
             const chord = !!kid(e, 'chord');
             if (kid(e, 'grace')) { warn(mi, 'Nốt láy (hoa mỹ) hiện trên khuông nhưng chưa phát tiếng.'); break; }
             const dur = q(txt(e, 'duration'), 'nốt');
+            if (chord && (!chordBase || cmp(dur,chordBase)>0))
+              throw new ImportError(`Ô ${mi+1}, bè "${part.name}": thiếu nốt đầu hợp âm hoặc nốt chồng dài hơn nốt đầu.`);
+            if (!chord) chordBase = kid(e,'rest') ? undefined : dur;
             const onset = chord ? chordOnset : pos;
             if (!chord) { chordOnset = pos; pos = add(pos, dur); end = max(end, pos); }
             part.staves = Math.max(part.staves, staff);
@@ -226,13 +232,20 @@ export function parseScore(xml: string): Score {
               const nm = (inst && instName.get(inst)) || '';
               const sound = percSound(inst ? instGm.get(inst) ?? null : null, nm, posn);
               perc = { sound, name: PERC_VN[sound] };
-            } else break;
+            } else throw new ImportError(`Ô ${mi+1}, bè "${part.name}": nốt thiếu cao độ và không có dấu lặng.`);
             const gliss = nota.flatMap((x) => kids(x, 'glissando'));
             const mark = (kind: string) => {
               const g = gliss.find((x) => x.getAttribute('type') === kind);
               return g ? g.getAttribute('number') || '1' : undefined;
             };
             const ties = kids(e, 'tie').map((t) => t.getAttribute('type'));
+            if (!ties.length) {
+              for (const t of nota.flatMap((x) => kids(x,'tied'))) {
+                const type = t.getAttribute('type');
+                if (type === 'continue') ties.push('stop','start');
+                else if (type === 'start' || type === 'stop') ties.push(type);
+              }
+            }
             notes.push({ glissStart: mark('start'), glissStop: mark('stop'), id: `p${pi}m${mi}n${notes.length}`, part: pi, staff, voice, measure: mi, el, onset, dur, written, sounding, midi, perc, tieStart: ties.includes('start'), tieStop: ties.includes('stop'), legato: depth > 0, fifths });
             break;
           }
@@ -263,9 +276,12 @@ export function parseScore(xml: string): Score {
   });
   if (!notes.length) throw new ImportError('Bản nhạc không có nốt nào để tập.');
   const byPos = (a: { measure: number; at: Frac }, b: { measure: number; at: Frac }) => a.measure - b.measure || cmp(a.at, b.at);
+  if (!kids(partEls[0]!, 'measure')[0]!.querySelector('attributes > time')) {
+    warn(0, 'Thiếu số chỉ nhịp đầu bài. Tạm đếm theo 4/4, hãy đối chiếu bản gốc trước khi tập.', true);
+  }
   tempos.sort(byPos); harmonies.sort(byPos);
   const tempoMissing = !tempos.length || tempos[0]!.measure > 0 || tempos[0]!.at.n > 0;
-  if (tempoMissing) tempos.unshift({ measure: 0, at: ZERO, qpm: tempos[0]?.qpm ?? DEFAULT_QPM });
+  if (tempoMissing) tempos.unshift({ measure: 0, at: ZERO, qpm: DEFAULT_QPM });
   notes.sort((a, b) => a.measure - b.measure || cmp(a.onset, b.onset) || a.part - b.part || a.staff - b.staff);
 
   const title = txt(kid(root, 'work'), 'work-title') || txt(root, 'movement-title') || 'Bản nhạc không tên';

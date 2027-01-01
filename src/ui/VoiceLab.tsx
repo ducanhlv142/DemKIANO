@@ -19,7 +19,7 @@ const SCALE: N[][] = [[['C', 4, 1], ['D', 4, 1], ['E', 4, 1], ['F', 4, 1]], [['G
 const shiftFor = (id: VoiceId, top: number) => (top > voiceOf(id).high ? -1 : 0);
 function session(bars: N[][], shift: number) {
   const s = parseScore(xml(bars, shift));
-  return new Session(s, { from: 0, to: bars.length - 1, mode: 'steady', loop: false, countBars: 1, recount: true, demoOnce: false, part: 0, staff: 0, voice: '', singStaff: 0, chordPick: 'high', nameBy: 'written', countMode: 'leadin', subdivide: false, modelInPlay: false, singInPlay: false, timbre: 'sustain' });
+  return new Session(s, { readingOnly: true, from: 0, to: bars.length - 1, mode: 'steady', loop: false, countBars: 1, recount: true, demoOnce: false, part: 0, staff: 0, voice: '', singStaff: 0, chordPick: 'high', nameBy: 'written', countMode: 'leadin', subdivide: false, modelInPlay: false, singInPlay: false, timbre: 'sustain' });
 }
 export const labXml = (id: VoiceId) => xml(PHRASE, shiftFor(id, 69));
 /** Phòng thử giọng: cùng một câu ở 60 và 120, có một ô đếm và tiếng phách. */

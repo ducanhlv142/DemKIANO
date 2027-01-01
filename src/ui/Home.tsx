@@ -31,7 +31,7 @@ export function UpdateBar({ onSave }: { onSave(): void }) {
     <span className="pair"><button type="button" className="btn small gold" onClick={() => { onSave(); void applyUpdate().then((m) => { if (m) setMsg(m); }); }}>Cập nhật</button><button type="button" className="btn small" onClick={() => setLater(true)}>Để sau</button></span></div>;
 }
 
-export function Home({ instrument, tuning, onInstrument, onTune, pending, last, onTry, onChoose, onResume, onHelp, onStage, lib }: { instrument: string; tuning?: number[]; onInstrument(id: string): void; onTune(v?: number[]): void; pending: string | null; last: LastSong | null; onTry(): void; onChoose(id: string, mode: 'steady' | 'echo'): void; onResume(): void; onHelp(): void; onStage(): void; lib: LibraryProps }) {
+export function Home({ instrument, onInstrument, pending, last, onTry, onChoose, onResume, onHelp, onStage, lib }: { instrument: string; onInstrument(id: string): void; pending: string | null; last: LastSong | null; onTry(): void; onChoose(id: string, mode: 'steady' | 'echo'): void; onResume(): void; onHelp(): void; onStage(): void; lib: LibraryProps }) {
   const [choice, setChoice] = useState('');
   const available = (id: string) => (id === 'pending' && pending) || lib.saved.some((s) => s.key === id) || SAMPLES.some((s) => s.id === id);
   const selected = available(choice) ? choice : pending ? 'pending' : SAMPLE_BY_PROFILE[instrument] ?? (last && available(last.id) ? last.id : SAMPLES[0]!.id);
@@ -43,8 +43,8 @@ export function Home({ instrument, tuning, onInstrument, onTune, pending, last, 
       <button type="button" className="round" aria-label="Trợ giúp và thêm vào màn hình chính" onClick={onHelp}><Icon n="help" /></button>
     </header>
     <div className="hero">
-      <h1>{APP_NAME}</h1>
-      <Instrument id={instrument} tuning={tuning} change={(id) => { setChoice(''); onInstrument(id); }} tune={onTune} />
+      <div className="readingHead"><h1>{APP_NAME}</h1><p>Đọc nốt và giữ nhịp để bạn đàn theo</p></div>
+      <Instrument id={instrument} change={(id) => { setChoice(''); onInstrument(id); }} />
       <section className="entry">
         <h2>Nhập bản nhạc</h2>
         <ImportButtons {...lib} />
@@ -59,10 +59,10 @@ export function Home({ instrument, tuning, onInstrument, onTune, pending, last, 
           </select><Icon n="down" />
         </label>
         <button type="button" className="start" onClick={() => onChoose(selected, 'steady')}>
-          <i className="disc"><Icon n="sliders" /></i><span><b>Chơi theo yêu cầu</b><small>Tự chọn tốc độ và đoạn tập.</small></span><Icon n="next" />
+          <i className="disc"><Icon n="sliders" /></i><span><b>Chơi theo yêu cầu</b><small>Nghe đọc liên tục. Tự chọn đoạn và tốc độ.</small></span><Icon n="next" />
         </button>
         <button type="button" className="start" onClick={() => onChoose(selected, 'echo')}>
-          <i className="disc"><PlayIcon on={false} /></i><span><b>Chơi theo mẫu</b><small>Nghe mẫu rồi đàn theo nhịp.</small></span><Icon n="next" />
+          <i className="disc"><PlayIcon on={false} /></i><span><b>Chơi theo mẫu</b><small>Nghe đọc một lượt, rồi tự đàn theo phách.</small></span><Icon n="next" />
         </button>
       </section>
       <UpdateBar onSave={() => undefined} />

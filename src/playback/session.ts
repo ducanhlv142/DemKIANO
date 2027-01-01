@@ -5,11 +5,14 @@ import type { Score } from '../model/types';
 import { beatInfo, buildPerformance, tempoAt, type Beat, type PerfNote, type Performance } from './performance';
 
 export type Mode = 'steady' | 'echo';
-export type CountMode = 'leadin' | 'rests' | 'always';
+export type CountMode = 'leadin' | 'rests' | 'always' | 'return';
 export type Timbre = 'flute' | 'violin' | 'sax' | 'guitar' | 'uke' | 'bass' | 'bau' | 'nhi' | 'nguyet' | 'pluck' | 'sustain' | 'reed' | 'tranh' | 'tyba';
 export type Layer = 'click' | 'count' | 'sing' | 'model' | 'accomp';
 export type Vocals = 'main' | 'backing' | 'both';
 export interface PracticeConfig {
+  /** V1 chỉ tạo sự kiện giọng và nhịp, kể cả với cấu hình cũ. */
+  readingOnly?: boolean;
+  backingVolume?: number;
   vocals?: Vocals;
   backingLine?: string;
   from: number; to: number;
@@ -42,7 +45,7 @@ export interface PracticeConfig {
 export type Payload =
   | { kind: 'click'; accent: 0 | 1 | 2 }
   | { kind: 'count'; n: number }
-  | { kind: 'sing'; backing?: boolean; duet?: boolean; syl: Syllable; midi: number }
+  | { kind: 'sing'; vocalOnly?: boolean; balance?: number; backing?: boolean; duet?: boolean; syl: Syllable; midi: number }
   | { kind: 'tone'; midi: number; timbre: Timbre; legato: boolean }
   | { kind: 'perc'; sound: string };
 /** Thời gian tính bằng giây ở tốc độ gốc của bản nhạc, từ đầu lượt. */
@@ -69,8 +72,8 @@ export const nameOf = (n: PerfNote, c: PracticeConfig) => (c.nameBy === 'soundin
 export const noteName = (n: PerfNote, c: PracticeConfig) => (c.nameBy === 'number' ? numberName : vnName)(nameOf(n, c)!);
 
 /** Các khoảng lặng của phần tập, dùng cho báo vào lại và đếm khi nghỉ. */
-export function restSpans(perf: Performance, c: PracticeConfig): { t: number; end: number; next: PerfNote | null }[] {
-  const mine = perf.notes.filter((n) => inPractice(c, n));
+export function restSpans(perf: Performance, c: PracticeConfig, line?: PerfNote[]): { t: number; end: number; next: PerfNote | null }[] {
+  const mine = line ?? perf.notes.filter((n) => inPractice(c, n));
   const out = []; let cover = 0;
   for (const n of mine) { if (n.t > cover + 1e-6) out.push({ t: cover, end: n.t, next: n }); cover = Math.max(cover, n.t + n.d); }
   if (cover < perf.dur - 1e-6) out.push({ t: cover, end: perf.dur, next: null });
@@ -86,15 +89,18 @@ function vocalLines(score: Score, perf: Performance, cfg: PracticeConfig) {
   // Bè có thể vào trễ hoặc được ghi sau lệnh backup. Cố định dòng hát theo khuông và số bè.
   const ordered = [...tracks.values()].sort((a, b) => a.part - b.part || a.staff - b.staff || a.voice.localeCompare(b.voice, 'en', { numeric: true }));
   const lead = ordered.find((n) => inPractice(cfg, n) && (!cfg.singStaff || cfg.staff || n.staff === cfg.singStaff));
-  const choices = ordered.filter((n) => lead && n !== lead && present.has(lineKey(n))).map((n) => {
+  const describe = (n: Score['notes'][number]) => {
     const p = score.parts[n.part]!;
     return { key: lineKey(n), n, label: [p.name, p.staves > 1 ? 'Khuông ' + n.staff : '', (p.voices[n.staff - 1]?.length ?? 0) > 1 ? 'Bè ' + n.voice : ''].filter(Boolean).join(' · ') };
-  });
+  };
+  // Ổn định vai trò cả khi một bè nghỉ suốt đoạn A–B.
+  const lines = ordered.map(describe);
+  const choices = lines.filter(({n,key}) => lead && n !== lead && (cfg.readingOnly || present.has(key)));
   const other = choices.find((x) => x.key === cfg.backingLine) ?? choices[0];
   const mode = other ? cfg.vocals ?? 'main' : 'main';
   const from = (n: Score['notes'][number]) => singLine(perf, { ...cfg, part: n.part, staff: n.staff, voice: n.voice });
   const main = lead ? from(lead) : [];
-  return { choices, mode, main, backing: other ? from(other.n) : [], selected: other?.key ?? '' };
+  return { lines, lead: lead ? lineKey(lead) : '', choices, mode, main, backing: other ? from(other.n) : [], selected: other?.key ?? '' };
 }
 
 export class Session {
@@ -111,10 +117,13 @@ export class Session {
     this.perf = buildPerformance(score, cfg.from, cfg.to);
     this.vocals = vocalLines(score, this.perf, cfg);
     this.sing = this.vocals.main;
-    this.practice = cfg.melodyOnly ? this.sing : this.perf.notes.filter((n) => inPractice(cfg, n));
-    const selected = cfg.melodyOnly ? { ...this.perf, notes: this.practice } : this.perf;
-    this.sweeps = cfg.timbre === 'tranh' ? sweeps(selected, cfg.tuning, (n) => inPractice(cfg,n) || !!cfg.followInstrument) : [];
-    this.rests = restSpans(selected, cfg);
+    const reading = cfg.readingOnly && !cfg.rhythmOnly && !score.parts[cfg.part]!.percussion;
+    this.practice = reading ? (this.vocals.mode === 'backing' ? this.vocals.backing : this.sing) : !cfg.readingOnly && cfg.melodyOnly ? this.sing : this.perf.notes.filter((n) => inPractice(cfg, n));
+    const selected = !cfg.readingOnly && cfg.melodyOnly ? { ...this.perf, notes: this.practice } : this.perf;
+    this.sweeps = !cfg.readingOnly && cfg.timbre === 'tranh' ? sweeps(selected, cfg.tuning, (n) => inPractice(cfg,n) || !!cfg.followInstrument) : [];
+    this.rests = restSpans(selected, cfg, reading ? this.practice : undefined);
+    if (reading && this.practice.length === 0) this.perf.notices.push('Dòng đang chọn nghỉ suốt đoạn này. Chọn dòng khác trong Âm thanh hoặc đổi đoạn tập.');
+    if (reading && this.vocals.mode === 'both' && !this.vocals.backing.length) this.perf.notices.push('Bè phụ nghỉ suốt đoạn này.');
     this.count = cfg.countBars ? this.countSegment(cfg.countBars, cfg.from) : null;
     this.demo = this.music('demo');
     this.play = this.music('play');
@@ -165,11 +174,19 @@ export class Session {
     p.beats.forEach((b, i) => {
       if (!b.partial) ev.push({ id: `b${i}`, t: b.t, d: b.d, layer: 'click', p: { kind: 'click', accent: b.n === 1 ? 2 : 1 } });
       if (c.subdivide) b.subs.forEach((s, j) => ev.push({ id: `b${i}.${j}`, t: s, d: b.d / 3, layer: 'click', p: { kind: 'click', accent: 0 } }));
-      const resting = this.rests.some((r) => b.t >= r.t - 1e-6 && b.t < r.end - 1e-6);
-      if (!b.partial && b.n <= 12 && (c.countMode === 'always' || (c.countMode === 'rests' && resting))) ev.push({ id: `n${i}`, t: b.t, d: b.d, layer: 'count', p: { kind: 'count', n: b.n } });
+      const resting = this.rests.find((r) => b.t >= r.t - 1e-6 && b.t < r.end - 1e-6);
+      const returnCue = c.countMode === 'return' && resting?.next && (p.beats[i + b.of]?.t ?? p.dur) >= resting.end - 1e-6;
+      if (!b.partial && b.n <= 12 && (c.countMode === 'always' || returnCue || (c.countMode === 'rests' && resting))) ev.push({ id: `n${i}`, t: b.t, d: resting && c.countMode !== 'always' ? Math.min(b.d, resting.end - b.t) : b.d, layer: 'count', p: { kind: 'count', n: b.n } });
     });
     let lastHit = -1;
-    for (const n of c.melodyOnly ? this.practice : p.notes) {
+    if (c.readingOnly && (c.rhythmOnly || this.score.parts[c.part]!.percussion) && (!student || c.singInPlay)) {
+      // Một tiếng khô cho mỗi thời điểm cần gõ. Tiếng phách vẫn ở lớp riêng.
+      for (const n of this.practice) if (n.t !== lastHit) {
+        ev.push({ id: 'r' + n.uid, t: n.t, d: n.d, layer: 'sing', p: { kind: 'click', accent: 0 } });
+        lastHit = n.t;
+      }
+    }
+    if (!c.readingOnly) for (const n of c.melodyOnly ? this.practice : p.notes) {
       const mine = inPractice(c, n);
       if (mine && student && !c.modelInPlay) continue;
       if (mine && c.rhythmOnly && n.midi !== null) {
@@ -192,7 +209,7 @@ export class Session {
       for (const n of notes) {
         const nm = nameOf(n, c);
         if (nm) ev.push({ id: (harmony ? 'h' : 's') + n.uid, t: n.t, d: n.d, layer: 'sing',
-          p: { kind: 'sing', syl: SYLLABLE[nm.step], midi: n.midi!, ...(harmony ? { backing: true } : {}), ...(mode === 'both' && (!student || c.singInPlay) ? { duet: true } : {}) } });
+          p: { kind: 'sing', ...(c.readingOnly ? { vocalOnly: true, balance: c.backingVolume } : {}), syl: SYLLABLE[nm.step], midi: n.midi!, ...(harmony ? { backing: true } : {}), ...(mode === 'both' && (!student || c.singInPlay) ? { duet: true } : {}) } });
       }
     };
     if (!c.rhythmOnly && mode !== 'backing' && (!student || c.singInPlay)) addLine(main, false);

@@ -201,9 +201,12 @@ export function schedule(m: Mixer, layer: Layer, p: Payload, start: number, end:
     case 'count': return playCount(m, dest, p.n, start, end);
     case 'sing': {
       const singer = p.backing && m.backing ? { ...m, ...m.backing } : m;
+      const source = singer.bank?.voices.get(singer.voice);
+      const pitch = p.midi + singer.shift;
+      if (p.vocalOnly && (!source || pitch < source.low || pitch > source.high)) return null;
       if (!p.duet) return playSung(singer, dest, p, start, end);
       const mix = m.ctx.createGain();
-      mix.gain.value = p.backing ? 0.42 : 0.62;
+      mix.gain.value = p.backing ? Math.min(1, Math.max(0, p.balance ?? 0.42)) : 0.62;
       mix.connect(dest);
       return playSung(singer, mix, p, start, end);
     }

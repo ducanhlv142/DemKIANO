@@ -18,10 +18,10 @@ test('ảnh in vào thẳng màn hình tập, phát được cả bài, không p
   await p.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'count', { timeout: 15_000 }); await expect(p.getByTestId('hud')).toHaveAttribute('data-kind', 'play', { timeout: 15_000 });
   await p.getByRole('button', { name: 'Tạm dừng' }).click(); await p.getByRole('button', { name: 'Đóng', exact: true }).click(); await expect(p.getByTestId('scan-note')).toHaveCount(0);
   // Tải lại trang vẫn còn bài
-  await p.reload(); await expect(p.getByTestId('range')).toContainText('Ô 0–5'); expect(errs).toEqual([]);
+  await p.reload(); await expect(p.getByTestId('range')).toContainText('Ô 0–5'); await expect(p.getByTestId('notes')).toContainText('Máy bỏ sót 1 khuông nhạc'); expect(errs).toEqual([]);
 });
 test('PDF có trang trống ở giữa vẫn thành một bài liền', async ({ page: p }) => {
-  await openScan(p, PRINT); for (const n of [2, 3]) { await p.getByTestId('scanfile').setInputFiles(PRINT); await expect(p.getByRole('button', { name: `Trang ${n}` })).toBeVisible(); }
+  await openScan(p, PRINT); for (const n of [2, 3]) { await p.getByTestId('scanfile').setInputFiles(PRINT); await expect(p.getByRole('button', { name: `Trang ${n}`, exact: true })).toBeVisible({ timeout: 15000 }); }
   await p.getByRole('button', { name: 'Nhận dạng 3 trang' }).click(); await expect(p.getByTestId('scan-note')).toContainText('Đã đọc xong 14 ô', { timeout: 50_000 }); await expect(p.getByTestId('scan-note')).toContainText('Trang 2 không có nhạc');
   await expect(p.getByTestId('range')).toContainText('Ô 1–14');
 });
@@ -57,11 +57,11 @@ test('sửa rồi hoàn tác trả về như cũ', async ({ page: p }) => {
   await p.getByRole('button', { name: 'Lên bậc' }).click(); await expect(p.locator('.chips [role=option]')).toHaveText(/La4/);
   await p.getByRole('button', { name: 'Hoàn tác' }).click(); await expect(p.locator('.chips [role=option]')).toHaveText(/Sol4/);
 });
-test('nghe một ô có đếm vào nhịp và đọc nốt, tắt đi thì chỉ còn tiếng đàn', async ({ page: p }) => {
+test('nghe một ô có đếm vào nhịp và đọc nốt, tắt đếm vẫn đọc đúng nốt', async ({ page: p }) => {
   await p.addInitScript(() => { const o = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { const s = this.src; void fetch(s).then((r) => r.arrayBuffer()).then(async (b) => { const a = await new AudioContext().decodeAudioData(b), d = a.getChannelData(0); (window as unknown as { nghe: object[] }).nghe.push({ peak: d.reduce((m, x) => Math.max(m, Math.abs(x)), 0), sec: a.duration }); }); return o.call(this); }; (window as unknown as { nghe: object[] }).nghe = []; });
   await recognise(p); const heard = (n: number) => p.waitForFunction((n) => { const w = (window as unknown as { nghe: { peak: number; sec: number }[] }).nghe; return w.length >= n && w[n - 1]; }, n).then((h) => h.jsonValue() as Promise<{ peak: number; sec: number }>);
   await p.getByRole('button', { name: 'Nghe ô này' }).click(); const a = await heard(1); expect(a.peak).toBeGreaterThan(0.05);
-  await p.getByRole('button', { name: 'Dừng nghe' }).click(); await p.getByLabel('Có đếm và đọc nốt').uncheck(); await p.getByRole('button', { name: 'Nghe ô này' }).click(); const b = await heard(2);
+  await p.getByRole('button', { name: 'Dừng nghe' }).click(); await p.getByLabel('Đếm vào trước khi đọc').uncheck(); await p.getByRole('button', { name: 'Nghe ô này' }).click(); const b = await heard(2);
   expect(b.peak).toBeGreaterThan(0.05); expect(b.sec).toBeGreaterThan(0.5); expect(a.sec - b.sec).toBeGreaterThan(1.2); // dài thêm đúng một ô đếm vào
 });
 test('tải MusicXML về, chỉnh ở ngoài rồi nhập lại', async ({ page: p }) => {
@@ -126,4 +126,36 @@ test('PDF hai trang bìa rồi tới nhạc số mờ vẫn đọc đủ 17 ô',
   await expect(p.getByTestId('scan-note')).toContainText('Đã đọc xong 17 ô', { timeout: 30000 });
   await expect(p.getByTestId('scan-note')).toContainText('Trang 1, 2');
   await expect(p.getByTestId('hud')).toContainText('Sol3');
+});
+
+test('hết dung lượng khi sửa bài quét vẫn giữ bản đã lưu', async ({ page: p }) => {
+  await recognise(p);
+  const titles = () => p.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('demkiano');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      return await new Promise<string[]>((resolve, reject) => {
+        const req = db.transaction('bai').objectStore('bai').getAll();
+        req.onsuccess = () => resolve(req.result.map((x) => x.title));
+        req.onerror = () => reject(req.error);
+      });
+    } finally { db.close(); }
+  });
+  await expect.poll(titles).toEqual(['tiet-tau-tong-hop']);
+  await p.getByLabel('Tên bài').fill('Bản sửa chưa lưu');
+  await p.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      const req = put.apply(this, args);
+      // Hủy giao dịch sau khi đã xếp lệnh ghi và xóa, trước khi commit.
+      req.addEventListener('success', () => this.transaction.abort());
+      return req;
+    };
+  });
+  await p.getByRole('button', { name: 'Dùng bản này để tập' }).click();
+  await expect(p.getByText(/Chưa lưu được bài/)).toBeVisible();
+  await expect.poll(titles).toEqual(['tiet-tau-tong-hop']);
 });

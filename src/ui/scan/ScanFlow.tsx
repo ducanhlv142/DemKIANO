@@ -13,7 +13,7 @@ import { finalPage, grayOf, readPages, type FinalPage, type ScanPage } from './p
 import { readNumbers } from './numbers';
 import type { ReviewInput } from './Review';
 
-type Stage = { k: 'pages' } | { k: 'run'; text: string; p: number } | { k: 'pick'; list: ReviewInput[] };
+type Stage = { k: 'tonic'; use(tonic: string): void } | { k: 'pages' } | { k: 'run'; text: string; p: number } | { k: 'pick'; list: ReviewInput[] };
 const numbers = (xml: string) => [...(new DOMParser().parseFromString(xml.replace(/<!DOCTYPE[^>]*>/i, ''), 'application/xml').querySelector('part')?.querySelectorAll('measure') ?? [])].map((m) => m.getAttribute('number') ?? '');
 const say = (e: unknown) => (e instanceof ImportError && e.hint ? `${e.message} ${e.hint}` : e instanceof Error ? e.message : String(e));
 
@@ -40,7 +40,20 @@ export function ScanFlow({ files, onUse, onClose }: { files: File[]; /** Nơi nh
       const h = (halt.current = new AbortController()), show = (text: string, p: number) => { if (alive.current && !h.signal.aborted) setStage({ k: 'run', text, p }); };
       const so = await readNumbers(fin, show, h.signal).catch((e: unknown) => { if (h.signal.aborted || !canStaff) throw e; return null; });
       if (!alive.current || h.signal.aborted) return;
-      if (so) { const list = so.map((p) => p ?? { rows: [], head: { tonic: null, time: null, tempo: null }, size: 0 }), r = jianpuToXml(list, name, fin); hand({ xml: r.xml, title: name, map: r.map, info: r.info, pages: fin, missed: [], lost: [] }); return; }
+      if (so) {
+        const list = so.map((p) => p ?? { rows: [], head: { tonic: null, time: null, tempo: null }, size: 0 });
+        const firstMusic = list.find((p) => p.rows.length > 0)!;
+        const applyTonic = (tonic: string) => {
+          firstMusic.head = { ...firstMusic.head, tonic };
+          try {
+            const r = jianpuToXml(list, name, fin);
+            hand({ xml: r.xml, title: name, map: r.map, info: r.info, pages: fin, missed: [], lost: [] });
+          } catch (e) { setErr(say(e)); setStage({ k: 'pages' }); }
+        };
+        if (firstMusic.head.tonic) applyTonic(firstMusic.head.tonic);
+        else setStage({ k: 'tonic', use: applyTonic });
+        return;
+      }
       if (!canStaff) throw new Error('App không thấy nhạc số trong ảnh này. Nhạc nốt trên khuông năm dòng thì cần bộ đọc nói ở bên dưới. Nếu đúng là nhạc số, hãy chụp thẳng, đủ sáng và thấy rõ các con số.');
       if (own) {
         const r = await readInBrowser(own, fin.map((f) => f.blob), show, h.signal);
@@ -75,6 +88,15 @@ export function ScanFlow({ files, onUse, onClose }: { files: File[]; /** Nơi nh
     <div className="rtop"><button type="button" className="round" aria-label="Đóng" onClick={onClose}><Icon n="close" /></button><h2>Ảnh hoặc PDF</h2></div>
     {err && <p className="gap bad" role="alert">{err}</p>}
     {stage.k === 'run' && <div className="center run"><i className="reading" aria-hidden="true"><i /></i><p role="status"><b>{stage.text}</b></p><progress value={stage.p} max={1} /><p className="hint">{own ? 'Thường mất khoảng nửa phút đến một phút rưỡi mỗi trang. Giữ trang này mở và đừng khóa màn hình. Bản nhạc không rời máy bạn.' : 'Thường mất 10–60 giây mỗi trang. Mọi việc chạy trên máy tính này.'}</p><button type="button" className="btn" onClick={stop}>Dừng</button></div>}
+    {stage.k === 'tonic' && <div className="center">
+      <h3>Chưa đọc được cao độ của số 1</h3>
+      <p>Đối chiếu ký hiệu đầu bài rồi chọn nốt tương ứng. Nếu chỉ tập tương đối, bạn có thể chọn Đô.</p>
+      <div className="chipsrow four" role="group" aria-label="Cao độ số 1">
+        {['C','bD','D','bE','E','F','#F','G','bA','A','bB','B'].map((key,i) =>
+          <button key={key} type="button" onClick={() => stage.use(key)}>{['Đô','Rê♭','Rê','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'][i]}</button>)}
+      </div>
+      <button type="button" className="btn" onClick={stop}>Xem lại ảnh</button>
+    </div>}
     {stage.k === 'pick' && <div className="center"><p>Máy đọc được {stage.list.length} phần nhưng số bè hoặc số khuông khác nhau, nên app chưa nối thành một bài được. Chọn phần muốn tập:</p>{stage.list.map((x) => <button key={x.title} type="button" className="btn wide" onClick={() => hand(x)}>{x.title} ({x.map.length} ô)</button>)}</div>}
     {stage.k === 'pages' && <div className="pages">
       {own && died && <p className="gap" role="note">Lần trước trang bị tắt khi đang đọc, có thể vì máy hết bộ nhớ. Hãy đóng các tab khác và đọc từng trang một.</p>}

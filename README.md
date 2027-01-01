@@ -2,7 +2,9 @@
 
 # DemKIANO
 
-Chụp bản nhạc giấy, app đọc nốt, đếm nhịp, hát tên nốt và chơi mẫu để bạn tập theo. Chạy ngay trong trình duyệt của điện thoại hoặc máy tính, miễn phí, không cần tài khoản. Bản nhạc nằm trên máy bạn, không gửi đi đâu.
+V1 đọc tên nốt theo cao độ và trường độ, đếm nhịp và nhắc bạn vào lại sau khoảng nghỉ. Chạy ngay trong trình duyệt của điện thoại hoặc máy tính, miễn phí, không cần tài khoản. Bản nhạc nằm trên máy bạn, không gửi đi đâu.
+
+Link và hình minh họa có thể thuộc phiên bản trước. Để kiểm tra đúng V1, hãy chạy mã của nhánh này theo hướng dẫn bên dưới.
 
 **[Mở DemKIANO](https://demkiano.demkiano.workers.dev)** · **[Sách hướng dẫn cho người mới (PDF, 18 trang, chữ to, có hình)](docs/huong-dan/DemKIANO-huong-dan.pdf)**
 
@@ -23,25 +25,25 @@ Có sẵn tệp nhạc từ MuseScore hay phần mềm khác thì chạm **Tệp
 Ngay trên màn hình đầu, bạn có thể chọn một bài đã lưu hoặc một bài mẫu trong ô **Bài nhạc**.
 
 - **Chơi theo yêu cầu** mở bảng tốc độ. Bấm **Xong**, chọn **Đoạn** nếu cần rồi bấm **Phát**.
-- **Chơi theo mẫu** bắt đầu lượt nghe mẫu rồi chuyển sang lượt bạn chơi.
+- **Chơi theo mẫu** đọc một lượt bằng giọng rồi chuyển sang lượt bạn chơi.
 - **Tập tiếp** mở lại bài gần nhất với đoạn và tốc độ đã lưu.
 
 ## Chọn đàn trước khi nhập
 
 Ở **Nhạc cụ của bạn**, chọn đàn hoặc giữ **Theo bản nhạc** để dùng thiết lập của bài. Lựa chọn được lưu trên thiết bị. Khi bạn chọn đàn, app tìm phần phù hợp theo tên trong tệp, sau đó ưu tiên phần có cao độ đầu tiên nếu không có phần trùng tên. Kiểm tra lại ở **Tùy chỉnh → Phần tập → Bè**. Tên phần có thể không đầy đủ. Việc chọn nhạc cụ không chuyển soạn hoặc thay đổi cao độ viết trong file.
 
-- Đàn mẫu và phần đệm có cao độ dùng âm sắc đã chọn. Phần gõ giữ các tiếng gõ ghi trong bản. Nếu chọn trống cho bài có cao độ, app gõ tiết tấu từng thời điểm vào nốt.
-- Bật **Chỉ đàn giai điệu chính** để nghe một dòng của phần tập, tắt phần nhạc cụ đệm. Chọn giọng hát độc lập trong **Âm thanh**. Khi bản có nhiều bè trên cùng khuông, chọn **Bè trong khuông** để xác định dòng tập.
-- Với đàn tranh, thử **Lướt dây đàn tranh**. Mẫu có sẵn dây Đô ngũ cung, 16 dây. Đối với tệp riêng, chọn mẫu dây hoặc nhập từ thấp đến cao như `C4 D4 E4 G4 A4 C5`. Dấu thăng và giáng dùng `#` và `b`.
-- Mô phỏng Á lên và xuống khi có hai nốt liền nhau cùng bè, cùng khuông, có cặp MusicXML `glissando` khớp số và có dây tương ứng. Các tiếng gảy trung gian chia đều theo thời gian giữa hai đầu. Giọng hát vẫn đọc nốt ghi trên bản. Xem lại ký hiệu nếu quét từ ảnh hoặc PDF.
-- Âm sắc là âm tổng hợp để luyện tập. Chưa hỗ trợ chuyển soạn tự động, tự suy thế bấm, nhấn hoặc rung dây.
+- Với đàn tranh hoặc đàn tỳ bà, giọng đọc hai nốt ghi ở hai đầu dấu lướt. V1 không thêm nốt giữa hai đầu, không phát đàn mẫu và chưa hướng dẫn kỹ thuật.
+- Với trống, tiếng gõ ngắn báo thời điểm vào và giọng đếm giữ phách. Nhiều nốt cùng thời điểm được gõ một lần.
+- **Âm thanh → Dòng chính** chọn dòng để tập. **Bè trong bản nhạc** chọn dòng phụ. Chỉ dùng các dòng có trong bài. Khi một bè nghỉ, app giữ đúng khoảng nghỉ của bè đó.
+- Với nhạc số, hãy kiểm tra ký hiệu như `1 = Si♭`. Khi máy không nhận ra, chọn theo bản gốc trước khi tập. Khi mở lại bài đã lưu, xem cảnh báo về trang, khuông hoặc ô nghi sai. Ảnh đối chiếu chỉ có trong phiên quét.
+- **Cách tập → Giọng đếm một, hai → Trước khi vào lại** nhắc ở những phách cuối trước khi bạn chơi tiếp. Chọn **Vừa giọng** nếu bài vượt tầm giọng. Nếu chọn **Đúng bản nhạc**, các nốt ngoài tầm sẽ im và có cảnh báo.
 
 ## Tập
 
 - **Đoạn:** chọn vài ô để tập đi tập lại.
 - **Tốc độ:** chọn từ 0.25x đến 2x, chậm lại khi bài khó, nhanh lên khi đã quen.
 - **Cách tập:** *Dẫn nhịp* để chơi cùng app từ đầu tới cuối, *Mẫu rồi tập* để nghe một lượt rồi tới mình.
-- **Âm thanh:** chỉnh to nhỏ hoặc tắt riêng từng tiếng, chọn trong 9 giọng (6 tổng hợp, 3 từ bản thu). Với bài có nhiều bè, chọn **Chỉ giọng chính**, **Chỉ giọng bè** hoặc **Cả hai**. Chọn riêng người hát và dòng nốt cho bè phụ. Thử bài **Hai khuông trò chuyện**. Khi nghe mẫu rồi tập, bè phụ vẫn hát ở lượt bạn chơi.
+- **Âm thanh:** chỉnh to nhỏ hoặc tắt riêng từng tiếng, chọn trong 9 giọng (6 tổng hợp, 3 từ bản thu). Với bài có nhiều bè, chọn **Chỉ giọng chính**, **Chỉ giọng bè** hoặc **Cả hai**. Chọn riêng người hát, dòng nốt và độ lớn của bè phụ khi nghe cả hai. Thử bài **Hai khuông trò chuyện**. Khi nghe mẫu rồi tập, bè phụ vẫn hát ở lượt bạn chơi.
 - **Tùy chỉnh** (góc trên bên phải): nhạc cụ, cỡ khuông nhạc, sáu kiểu sân khấu, bàn phím và pedal.
 
 Có các lựa chọn piano, guitar, bass, ukulele, violin, sáo, clarinet, saxophone, trống, đàn tranh, đàn tỳ bà, đàn bầu, đàn nguyệt, đàn nhị, giọng hát và nhạc cụ khác. Đã mở app một lần khi có mạng thì sau đó mất mạng vẫn tập được.

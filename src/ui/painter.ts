@@ -1,3 +1,4 @@
+import { afterTime, currentLine, beatsLeft, showBeats } from '../playback/guide';
 import type { Position } from '../audio/engine';
 import { num } from '../model/fraction';
 import { noteName, type Session } from '../playback/session';
@@ -40,7 +41,7 @@ export class Painter {
     const music = seg && seg.kind !== 'count';
     // --- phách ---
     const beats = seg?.beats ?? perf.beats;
-    let bi = -1; for (let i = 0; i < beats.length && beats[i]!.t <= t + 1e-6; i++) bi = i;
+    const bi = Math.max(0, afterTime(beats,t)-1);
     const beat = beats[bi] ?? beats[0]!;
     const lamps = q('lamps')!;
     if (lamps.childElementCount !== beat.of) lamps.replaceChildren(...Array.from({ length: beat.of }, (_, i) => { const e = document.createElement('b'); e.textContent = String(i + 1); return e; }));
@@ -55,36 +56,43 @@ export class Painter {
     set(q('next'), !seg ? '' : seg.next ? `Kế tiếp: ${seg.next === 'demo' ? 'nghe mẫu' : s.cfg.mode === 'steady' ? (seg.kind === 'count' ? 'vào nhạc' : 'lặp lại') : seg.kind === 'play' ? 'bạn chơi lại' : 'đến bạn chơi'}` : 'Lượt cuối');
     // --- nốt ---
     const mine = s.practice;
-    const now = music ? mine.filter((n) => n.t <= t + 1e-6 && t < n.t + n.d - 1e-6) : [];
-    const after = music ? mine.find((n) => n.t > t + 1e-6) : mine[0];
-    const next = after ? mine.filter((n) => n.t === after.t) : [];
-    const wrap = music && !after && seg.next ? mine.filter((n) => n.t === mine[0]?.t) : [];
-    const rest = music ? s.rests.find((r) => t >= r.t - 1e-6 && t < r.end - 1e-6) : undefined;
-    const until = (to: number) => beats.filter((b) => b.t > t + 1e-6 && b.t < to - 1e-6).length + 1;
+    const solo = s.cfg.readingOnly && !s.cfg.rhythmOnly;
+    const line = solo && music ? currentLine(mine,t) : null;
+    const now = line?.now ?? (music ? mine.filter((n) => n.t <= t + 1e-6 && t < n.t + n.d - 1e-6) : []);
+    const next = line?.next ?? (() => {
+      const after = music ? mine[afterTime(mine,t)] : mine[0];
+      return after ? mine.filter((n) => n.t === after.t) : [];
+    })();
+    const wrap = music && !next.length && seg.next ? mine.filter((n) => n.t === mine[0]?.t) : [];
+    const lastRest = s.rests[afterTime(s.rests,t)-1];
+    const rest = music && lastRest && t < lastRest.end - 1e-7 ? lastRest : undefined;
+    const until = (to: number, from=beat.t) => beatsLeft(beats,bi,from,to);
+    const duet = solo && s.vocals.mode === 'both';
+    const harmony = duet && music ? currentLine(s.vocals.backing,t).now : [];
     let main: string, sub = '', state = '', hold = 0;
-    if (!seg) { main = chordName(next, s); sub = 'Nốt đầu tiên'; }
+    if (!seg) { main = next.length ? chordName(next, s) : 'Nghỉ'; sub = !next.length ? 'Suốt đoạn tập' : s.vocals.mode === 'backing' ? 'Nốt đầu bè phụ' : 'Nốt đầu tiên'; }
     else if (seg.kind === 'count') { const first = beats[0]!, last = beats.at(-1)!;
       const fraction = last.d / first.d;
-      const k = fraction < 0.9999 ? Number((beats.length - bi - 1 + fraction).toFixed(2)).toLocaleString('vi') : beats.length - bi; main = chordName(next, s); sub = `Vào sau ${k} phách`; state = 'ready'; if (next[0] && next[0].t > 0) sub = `Còn ${k} phách đếm, sau đó nghỉ rồi mới vào`; }
+      const k = fraction < 0.9999 ? showBeats(beats.length - bi - 1 + fraction) : beats.length - bi; main = chordName(next, s); sub = `Vào sau ${k} phách`; state = 'ready'; if (next[0] && next[0].t > 0) sub = `Còn ${k} phách đếm, sau đó nghỉ rồi mới vào`; }
     else if (rest) {
-      const k = rest.next ? until(rest.end) : 0;
+      const k = rest.next ? until(rest.end,rest.t) : 0;
       main = rest.next ? chordName(mine.filter((n) => n.t === rest.next!.t), s) : 'Nghỉ';
-      const last = beats.filter((b) => b.t < rest.end - 1e-6).at(-1);
+      const last = beats[afterTime(beats,rest.end-1e-6)-1];
       state = rest.next && last && rest.end - t <= last.d * last.of + 1e-6 ? 'ready' : 'rest';
       sub = rest.next ? (state === 'ready' ? `Chuẩn bị! Vào lại sau ${k} phách` : `Nghỉ, vào lại sau ${k} phách`) : 'Nghỉ tới hết đoạn';
     } else {
       main = chordName(now, s); const n = now[0];
-      if (n) { hold = 1 - (t - n.t) / n.d; const k = until(Math.max(...now.map((x) => x.t + x.d))); sub = `Ngân còn ${k} phách`; }
+      if (n) { hold = 1 - (t - n.t) / n.d; const k = until(Math.max(...now.map((x) => x.t + x.d)),n.t); sub = `Ngân còn ${k} phách`; }
     }
-    const sweep = s.sweeps.find((x) => (now.length ? now : next).includes(x.start));
-    if (sweep) sub = (sweep.up ? 'Á lên ↑' : 'Á xuống ↓') + ' · ' + chordName([sweep.end], s);
+    if (s.cfg.rhythmOnly && now.length) { main = now[0]!.perc?.name ?? 'Gõ'; sub = 'Theo tiết tấu'; }
+    if (s.cfg.rhythmOnly && !now.length && next.length) main = next[0]!.perc?.name ?? 'Gõ';
     this.say(q('main'), main); set(q('sub'), sub); mark('long', String(main.length > 11));
     mark('state', state);
     q('hold')!.style.transform = `scaleX(${hold})`;
-    set(q('then'), rest || seg?.kind === 'count' || !seg ? '' : next.length ? `Tới: ${chordName(next, s)}` : wrap.length ? `Đầu đoạn: ${chordName(wrap, s)}` : '');
+    set(q('then'), duet && music ? 'Bè · ' + (harmony.length ? chordName(harmony,s) : 'nghỉ') : s.cfg.rhythmOnly || rest || seg?.kind === 'count' || !seg ? '' : next.length ? `Tới: ${chordName(next, s)}` : wrap.length ? `Đầu đoạn: ${chordName(wrap, s)}` : '');
     // --- ký hiệu hợp âm ---
-    const pm = music ? [...perf.measures].reverse().find((m) => m.t <= t + 1e-6) : perf.measures[0];
-    const hs = s.score.harmonies.filter((h) => h.part === s.cfg.part);
+    const pm = music ? perf.measures[afterTime(perf.measures,t)-1] : perf.measures[0];
+    const hs = duet || s.cfg.rhythmOnly ? [] : s.score.harmonies.filter((h) => h.part === s.cfg.part);
     if (hs.length && pm) {
       const at = music ? qpos(s, t) - num(pm.start) : 0;
       const cur = hs.filter((h) => h.measure < pm.index || (h.measure === pm.index && num(h.at) <= at + 1e-6)).at(-1);
@@ -99,7 +107,7 @@ export class Painter {
     const { from, to } = s.cfg, at = music && pm ? Math.min(0.999, Math.max(0, (t - pm.t) / pm.d)) : 0;
     const go = String(music && pm ? Math.round(((pm.index - from + at) / (to - from + 1)) * 1e4) / 1e4 : 0), track = q('track');
     if (track && track.dataset.drag === undefined && track.style.getPropertyValue('--x') !== go) { track.style.setProperty('--x', go); const i = track.querySelector('input'); if (i && pm && i.value !== String(pm.index)) i.value = String(pm.index); }
-    this.paintScore(music ? t : null, seg?.kind ?? null, now, next.length ? next : wrap, s, pm?.index ?? s.cfg.from, beat.d);
+    this.paintScore(music ? t : null, seg?.kind ?? null, now, next.length ? next : wrap, s, pm?.index ?? s.cfg.from, beat.d, harmony);
   }
 
   private part(root: HTMLElement, n: string) {
@@ -116,7 +124,7 @@ export class Painter {
     if (this.lively && !matchMedia('(prefers-reduced-motion: reduce)').matches) e.animate([{ transform: 'translateY(5px) scale(.9)', opacity: 0.4 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 190, easing: 'ease-out' });
   }
 
-  private paintScore(t: number | null, kind: string | null, now: PerfNote[], next: PerfNote[], s: Session, measure: number, beatLen: number) {
+  private paintScore(t: number | null, kind: string | null, now: PerfNote[], next: PerfNote[], s: Session, measure: number, beatLen: number, harmony: PerfNote[]) {
     const o = this.overlay(), L = this.layout; if (!o) return;
     let used = 0;
     const put = (cls: string, x: number, y: number, w: number, h: number) => {
@@ -127,11 +135,12 @@ export class Painter {
     };
     if (L) {
       const box = (n: PerfNote) => { const src = n.src.filter((x) => t === null || x.t <= t + 1e-6).at(-1) ?? n.src[0]!; return L.notes.get(noteKey(src.note)); };
+      for (const n of harmony) { const b = box(n); if (b) put('secondary', b.x - 3, b.y - 3, b.w + 6, b.h + 6); }
       for (const n of now) { const b = box(n); if (b) put('now', b.x - 3, b.y - 3, b.w + 6, b.h + 6); }
       for (const n of next) { const b = L.notes.get(noteKey(n.src[0]!.note)); if (b) put('nxt', b.x - 4, b.y - 4, b.w + 8, b.h + 8); }
       const mb = L.measures.get(measure);
       if (mb && kind) {
-        const pm = t === null ? s.perf.measures[0]! : [...s.perf.measures].reverse().find((m) => m.t <= t + 1e-6)!;
+        const pm = t === null ? s.perf.measures[0]! : s.perf.measures[afterTime(s.perf.measures,t)-1]!;
         const x = t === null ? mb.anchors[0]![1] : xAt(mb, qpos(s, t) - num(pm.start));
         put(kind === 'count' ? 'head wait' : 'head', x, mb.y - 12, 3, mb.h + 24);
         this.follow(mb.system, t === null ? 1 : (t - pm.t) / beatLen, t, L.measures.get(measure + 1)?.system !== mb.system && t !== null && t - pm.t > pm.d / 2 && measure < s.cfg.to);

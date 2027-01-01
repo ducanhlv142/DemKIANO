@@ -91,14 +91,14 @@ test('bài riêng: lưu, đóng, mất mạng, mở lại đúng thiết lập, 
   const watch = (x: BrowserContext) => x.on('request', (r) => { sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`); }); watch(c);
   await p.goto(`${s.url}#tap`); await p.getByTestId('file').setInputFiles({ name: 'bai-mat.musicxml', mimeType: 'text/xml', buffer: Buffer.from(PIANO) });
   await p.getByRole('button', { name: 'Lưu trên máy này' }).click(); await expect(p.getByText('Đã lưu bài trên máy này.')).toBeVisible();
-  await fill(p, 'range', 'Ô đầu', '3'); await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await p.getByRole('combobox', { name: /^Khuông\s*Khuông còn lại/ }).selectOption('1'); await shut(p, 'Lưu và đóng');
+  await fill(p, 'range', 'Ô đầu', '3'); await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await p.getByRole('combobox', { name: /^Khuông\s*Chọn giọng bè/ }).selectOption('1'); await shut(p, 'Lưu và đóng');
   await fill(p, 'tempo', 'Số phách mỗi phút', '50');
   await p.getByRole('button', { name: 'Phát', exact: true }).click(); await expect(p.locator('[data-h=bar]')).toHaveText('Ô 4', { timeout: 20_000 }); await p.getByRole('button', { name: 'Tạm dừng' }).click();
   const range = await p.getByTestId('range').textContent();
   await p.goto(s.url); await ready(p); await c.close(); await s.down(); ({ c, p } = await open(true)); watch(c); await listen(c);
   await p.goto(s.url); await p.getByRole('button', { name: /^Tập tiếp/ }).click(); await expect(p.getByTestId('range')).toHaveText(range!); await expect(p.getByTestId('tempo')).toContainText('50');
   await expect(p.locator('[data-h=bar]')).toHaveText('Ô 4'); await p.waitForTimeout(500); expect(await level(p)).toBe(0);
-  await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await expect(p.getByRole('combobox', { name: /^Khuông\s*Khuông còn lại/ })).toHaveValue('1'); await shut(p, 'Lưu và đóng');
+  await p.getByRole('button', { name: 'Tùy chỉnh' }).click(); await expect(p.getByRole('combobox', { name: /^Khuông\s*Chọn giọng bè/ })).toHaveValue('1'); await shut(p, 'Lưu và đóng');
   // Nhập thêm tệp nén khi đang mất mạng, rồi tải lại trang giữa lúc tập bài đã lưu
   await p.getByTestId('file').setInputFiles(MXL); await expect(p.locator('.hits button')).toHaveCount(4); await p.getByRole('button', { name: 'Lưu trên máy này' }).click(); await expect(p.getByText('Đã lưu bài trên máy này.')).toBeVisible();
   await p.reload(); await expect(p.locator('.hits button')).toHaveCount(4);

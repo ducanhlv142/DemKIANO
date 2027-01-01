@@ -1,7 +1,7 @@
 import { store } from './storage';
 
 /** Bài người dùng chọn "Lưu trên máy này". Khóa là mã nội dung, nên hai tệp trùng tên mà khác nội dung không đè nhau. */
-export interface SavedSong { key: string; title: string; xml: string; source: 'tep' | 'anh'; savedAt: number }
+export interface SavedSong { key: string; title: string; xml: string; source: 'tep' | 'anh'; review?: string[]; savedAt: number }
 const DB = 'demkiano', STORE = 'bai', VERSION = 1;
 let db: Promise<IDBDatabase> | null = null;
 function openDb(): Promise<IDBDatabase> {
@@ -20,8 +20,16 @@ export const library = {
   async list(): Promise<SavedSong[]> { return ((await run('readonly', (s) => s.getAll())) as SavedSong[]).sort((a, b) => b.savedAt - a.savedAt); },
   get: (key: string) => run('readonly', (s) => s.get(key)) as Promise<SavedSong | undefined>,
   /** Chỉ hoàn tất khi trình duyệt xác nhận đã ghi. */
-  async put(s: SavedSong) {
-    try { await run('readwrite', (t) => t.put(s)); }
+  async put(s: SavedSong, replace?: string) {
+    // Ghi bản sửa và xóa bản trước trong cùng giao dịch. Hết dung lượng sẽ hoàn tác cả hai.
+    try {
+      await run('readwrite', (t) => {
+        const request = t.put(s);
+        if (replace && replace !== s.key) t.delete(replace);
+        return request;
+      });
+      if (replace && replace !== s.key) { store.drop(`bai:${replace}`); store.drop(`vt:${replace}`); }
+    }
     catch (e) { throw new Error(e instanceof DOMException && e.name === 'QuotaExceededError' ? 'Máy không còn đủ chỗ lưu.' : 'Trình duyệt không cho lưu bài.', { cause: e }); }
     // Xin trình duyệt đừng tự dọn; bị từ chối thì vẫn lưu được.
     try { await navigator.storage?.persist?.(); } catch { /* không bắt buộc */ }

@@ -19,7 +19,7 @@ export interface PerfNote {
   t: number; d: number;
   legato: boolean;
 }
-export interface Beat { partial?: boolean; t: number; d: number; n: number; of: number; subs: number[]; m: number }
+export interface Beat { full?: number; partial?: boolean; t: number; d: number; n: number; of: number; subs: number[]; m: number }
 export interface PerfMeasure { index: number; occ: number; start: Frac; length: Frac; t: number; d: number; beats: Beat[]; repeated: boolean }
 export interface Performance {
   from: number; to: number;
@@ -113,7 +113,12 @@ export function buildPerformance(score: Score, from = 0, to = score.measures.len
 
   const measures: PerfMeasure[] = raw.map((r, k) => {
     const end = add(r.start, r.m.length), t = sec(r.start);
-    const beats = measureBeats(r.m, r.start).map((b) => ({ ...(b.partial ? { partial: true } : {}), t: sec(b.pos), d: sec(b.end) - sec(b.pos), n: b.n, of: b.of, subs: b.subs.map(sec), m: k }));
+    const beatLen = num(beatInfo(r.m.time).len);
+    const beats = measureBeats(r.m, r.start).map((b) => {
+      const d = sec(b.end) - sec(b.pos);
+      return { ...(b.partial ? { partial: true } : {}), t: sec(b.pos), d,
+        full: d * beatLen / num(sub(b.end,b.pos)), n: b.n, of: b.of, subs: b.subs.map(sec), m: k };
+    });
     return { index: r.m.index, occ: r.occ, start: r.start, length: r.m.length, t, d: sec(end) - t, beats, repeated: (occ.get(r.m.index) ?? 1) > 1 };
   });
 
