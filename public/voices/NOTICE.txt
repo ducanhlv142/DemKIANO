@@ -1,0 +1,22 @@
+DemKIANO – recorded solfège voices / giọng xướng âm từ bản thu (2027-01-01)
+
+Jennifer and Chengu: Solfege Samples by Chengu Wang, voices by Jennifer and
+Chengu, under GNU GPL v3. License provided alongside in GPL-3.0.txt.
+Source recordings and project:
+https://github.com/wcgbg/solfege-samples/tree/5929af86329852f8e1d06e6f0643470a06c08c63/samples
+
+Katy: Solfege, recorded by digifishmusic, sung by Katy. CC BY 4.0
+https://freesound.org/people/digifishmusic/packs/2576/
+https://creativecommons.org/licenses/by/4.0/
+Sourced via the notes-orig folder of Solfege Samples, as above.
+
+Adaptations: excerpts, mono conversion, onset editing, level normalisation,
+S from So + i from Ti, WORLD pitch correction and vowel loops at 24 kHz.
+No endorsement by the original speakers or authors is implied.
+The modified Jennifer and Chengu banks are distributed under GPL v3.
+The Katy recording retains its CC BY attribution and terms.
+
+Corresponding source including selected WAV files, scripts and license:
+./recording-source.zip (relative to this notice).
+Install numpy, scipy, soundfile and pyworld, then extract this archive and run
+python tools/voice/build_recordings.py . from the extracted directory.

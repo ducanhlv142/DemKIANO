@@ -4,7 +4,8 @@ import type { VoiceBank, VoiceId } from './bank';
 
 /** Một tiếng đã hẹn giờ. Có thể dời điểm kết thúc khi đổi tốc độ giữa nốt ngân. */
 export interface Handle { start: number; end: number; setEnd(end: number, now: number): void; stop(now: number): void }
-export interface Mixer { ctx: BaseAudioContext; bus: Record<Layer, AudioNode>; bank: VoiceBank | null; voice: VoiceId; /** Dời dòng hát theo quãng tám, tính bằng bán âm */ shift: number }
+export interface Backing { voice: VoiceId; shift: number }
+export interface Mixer { backing?: Backing; ctx: BaseAudioContext; bus: Record<Layer, AudioNode>; bank: VoiceBank | null; voice: VoiceId; /** Dời dòng hát theo quãng tám, tính bằng bán âm */ shift: number }
 
 const FADE = 0.012;
 
@@ -148,18 +149,22 @@ export function playSung(m: Mixer, dest: AudioNode, sung: Payload & { kind: 'sin
   const n = ctx.createBufferSource();
   n.buffer = s.main; n.playbackRate.value = rate; n.loop = true; n.loopStart = s.loopStart; n.loopEnd = s.loopEnd;
   const g = amp(ctx, dest); n.connect(g);
-  // Nốt rất ngắn mới phải cắt bớt phụ âm.
-  const skip = Math.max(0, s.vowel - (end - start) * CONS * rate);
-  n.start(Math.max(0, start), skip);
+  // Nén riêng đầu âm tiết ở nốt ngắn. Luôn phát từ đầu để không mất phụ âm bật.
+  const lead = Math.min(s.vowel / rate, (end - start) * CONS);
+  if (lead > 0 && lead < s.vowel / rate) {
+    n.playbackRate.setValueAtTime(s.vowel / lead, start);
+    n.playbackRate.setValueAtTime(rate, start + lead);
+  }
+  n.start(Math.max(0, start));
   let coda: { src: AudioBufferSourceNode; g: GainNode; at: number } | null = null;
   const tail = amp(ctx, dest); // nhánh riêng cho âm cuối
   tail.gain.value = 1;
   const place = (e: number, now: number) => {
     if (coda) { if (now >= coda.at) return; coda.src.stop(0); coda.g.disconnect(); coda = null; }
     if (!s.coda || e <= now) return;
-    const len = s.coda.duration / rate, vowelT = start + (s.vowel - skip) / rate;
+    const len = s.coda.duration / rate, vowelT = start + lead;
     let at = Math.max(e - len, vowelT + (e - vowelT) * 0.45, now + 0.005);
-    const lock = start + (s.loopStart - skip) / rate; // âm cuối được cắt cùng pha với điểm loopStart
+    const lock = start + lead + (s.loopStart - s.vowel) / rate; // âm cuối được cắt cùng pha với điểm loopStart
     at = lock + Math.ceil((at - lock) * f) / f;
     if (at > e - 0.03) return;
     const src = ctx.createBufferSource(); src.buffer = s.coda; src.playbackRate.value = rate;
@@ -187,7 +192,14 @@ export function schedule(m: Mixer, layer: Layer, p: Payload, start: number, end:
   switch (p.kind) {
     case 'click': return playClick(m, dest, p.accent, start);
     case 'count': return playCount(m, dest, p.n, start, end);
-    case 'sing': return playSung(m, dest, p, start, end);
+    case 'sing': {
+      const singer = p.backing && m.backing ? { ...m, ...m.backing } : m;
+      if (!p.duet) return playSung(singer, dest, p, start, end);
+      const mix = m.ctx.createGain();
+      mix.gain.value = p.backing ? 0.42 : 0.62;
+      mix.connect(dest);
+      return playSung(singer, mix, p, start, end);
+    }
     case 'tone': return playTone(m, dest, p.midi, p.timbre, p.legato, start, end);
     case 'perc': return playPerc(m, dest, p.sound, start);
   }

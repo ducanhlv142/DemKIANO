@@ -7,7 +7,10 @@ export type Mode = 'steady' | 'echo';
 export type CountMode = 'leadin' | 'rests' | 'always';
 export type Timbre = 'pluck' | 'sustain' | 'reed' | 'tranh' | 'tyba';
 export type Layer = 'click' | 'count' | 'sing' | 'model' | 'accomp';
+export type Vocals = 'main' | 'backing' | 'both';
 export interface PracticeConfig {
+  vocals?: Vocals;
+  backingLine?: string;
   from: number; to: number;
   mode: Mode;
   loop: boolean;
@@ -34,7 +37,7 @@ export interface PracticeConfig {
 export type Payload =
   | { kind: 'click'; accent: 0 | 1 | 2 }
   | { kind: 'count'; n: number }
-  | { kind: 'sing'; syl: Syllable; midi: number }
+  | { kind: 'sing'; backing?: boolean; duet?: boolean; syl: Syllable; midi: number }
   | { kind: 'tone'; midi: number; timbre: Timbre; legato: boolean }
   | { kind: 'perc'; sound: string };
 /** Thời gian tính bằng giây ở tốc độ gốc của bản nhạc, từ đầu lượt. */
@@ -69,7 +72,25 @@ export function restSpans(perf: Performance, c: PracticeConfig): { t: number; en
   return out;
 }
 
+const lineKey = (n: PerfNote) => JSON.stringify([n.part, n.staff, n.voice]);
+/** Chỉ lấy những bè ghi rõ trong đoạn. Không suy bè thứ hai từ các nốt cùng hợp âm. */
+function vocalLines(score: Score, perf: Performance, cfg: PracticeConfig) {
+  const tracks = new Map<string, PerfNote>();
+  for (const n of perf.notes) if (n.midi !== null && !tracks.has(lineKey(n))) tracks.set(lineKey(n), n);
+  const lead = [...tracks.values()].find((n) => inPractice(cfg, n) && (!cfg.singStaff || cfg.staff || n.staff === cfg.singStaff));
+  const choices = [...tracks.values()].filter((n) => lead && n !== lead).map((n) => {
+    const p = score.parts[n.part]!;
+    return { key: lineKey(n), n, label: [p.name, p.staves > 1 ? 'Khuông ' + n.staff : '', (p.voices[n.staff - 1]?.length ?? 0) > 1 ? 'Bè ' + n.voice : ''].filter(Boolean).join(' · ') };
+  });
+  const other = choices.find((x) => x.key === cfg.backingLine) ?? choices[0];
+  const mode = other ? cfg.vocals ?? 'main' : 'main';
+  const from = (n: PerfNote) => singLine(perf, { ...cfg, part: n.part, staff: n.staff, voice: n.voice });
+  const main = mode === 'main' || !lead ? singLine(perf, cfg) : from(lead);
+  return { choices, mode, main, backing: other ? from(other.n) : [], selected: other?.key ?? '' };
+}
+
 export class Session {
+  readonly vocals: ReturnType<typeof vocalLines>;
   readonly perf: Performance;
   readonly rests;
   readonly sing: PerfNote[];
@@ -81,7 +102,8 @@ export class Session {
     this.perf = buildPerformance(score, cfg.from, cfg.to);
     this.practice = this.perf.notes.filter((n) => inPractice(cfg, n));
     this.rests = restSpans(this.perf, cfg);
-    this.sing = singLine(this.perf, cfg);
+    this.vocals = vocalLines(score, this.perf, cfg);
+    this.sing = this.vocals.main;
     this.count = cfg.countBars ? this.countSegment(cfg.countBars, cfg.from) : null;
     this.demo = this.music('demo');
     this.play = this.music('play');
@@ -139,10 +161,17 @@ export class Session {
       if (mine && student && !c.modelInPlay) continue;
       ev.push({ id: `${mine ? 'm' : 'a'}${n.uid}`, t: n.t, d: n.d, layer: mine ? 'model' : 'accomp', p: n.midi !== null ? { kind: 'tone', midi: n.midi, timbre: mine ? c.timbre : 'pluck', legato: n.legato } : { kind: 'perc', sound: n.perc!.sound } });
     }
-    if (!student || c.singInPlay) for (const n of this.sing) {
-      const nm = nameOf(n, c);
-      if (nm) ev.push({ id: `s${n.uid}`, t: n.t, d: n.d, layer: 'sing', p: { kind: 'sing', syl: SYLLABLE[nm.step], midi: n.midi! } });
-    }
+    const { mode, main, backing } = this.vocals;
+    const addLine = (notes: PerfNote[], harmony: boolean) => {
+      for (const n of notes) {
+        const nm = nameOf(n, c);
+        if (nm) ev.push({ id: (harmony ? 'h' : 's') + n.uid, t: n.t, d: n.d, layer: 'sing',
+          p: { kind: 'sing', syl: SYLLABLE[nm.step], midi: n.midi!, ...(harmony ? { backing: true } : {}), ...(mode === 'both' && (!student || c.singInPlay) ? { duet: true } : {}) } });
+      }
+    };
+    if (mode !== 'backing' && (!student || c.singInPlay)) addLine(main, false);
+    // Ở lượt tự chơi, bè phụ vẫn đệm để người tập tự đảm nhiệm giai điệu chính.
+    if (mode !== 'main') addLine(backing, true);
     ev.sort((a, b) => a.t - b.t);
     return { kind, dur: p.dur, events: ev, beats: p.beats, next: null };
   }

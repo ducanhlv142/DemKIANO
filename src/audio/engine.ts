@@ -6,7 +6,8 @@ import type { Handle } from './synth';
 export interface Clock { now(): number; play(layer: Layer, p: Payload, start: number, end: number): Handle | null }
 export interface Position { index: number; seg: Segment; t: number }
 interface Live { index: number; seg: Segment; origin: number; ptr: number; /** t lúc vào lượt */ from: number }
-interface Sound extends Handle { live: Live; t1: number; d1: number; layer: Layer; resumed: boolean }
+const eventKey = (layer: Layer, t: number, p: Payload) => layer + t + (p.kind === 'sing' ? (p.backing ? 'h' : 's') + p.midi : '');
+interface Sound extends Handle { key: string; live: Live; t1: number; d1: number; layer: Layer; resumed: boolean }
 
 const AHEAD = 0.18;
 
@@ -48,7 +49,7 @@ export class Engine {
   private emit(l: Live, layer: Layer, p: Payload, t1: number, d1: number, resumed = false) {
     const s = l.origin + t1 / this.scale;
     const h = this.clock.play(layer, p, s, s + d1 / this.scale);
-    if (h) this.sounds.add(Object.assign(h, { live: l, t1, d1, layer, resumed }));
+    if (h) this.sounds.add(Object.assign(h, { live: l, t1, d1, layer, resumed, key: eventKey(layer, t1, p) }));
   }
   /** Bổ sung lịch cho cửa sổ ngắn sắp tới. Gọi đều đặn; gọi trễ hay sớm không làm lệch nhịp. */
   pump() {
@@ -105,11 +106,11 @@ export class Engine {
       if (seg && seg.kind === cur.seg.kind && Math.abs(seg.dur - cur.seg.dur) < 1e-6) cur.seg = seg;
     }
     this.live = [cur]; this.ended = false;
-    const keep = new Set(cur.seg.events.map((e) => e.layer + e.t));
+    const keep = new Set(cur.seg.events.map((e) => eventKey(e.layer, e.t, e.p)));
     for (const s of [...this.sounds]) {
       if (s.start > now) { s.stop(now); this.sounds.delete(s); }
       else if (s.live !== cur) continue;
-      else if (get && !s.resumed && !keep.has(s.layer + s.t1)) s.stop(now); // lớp vừa bị tắt khỏi lượt này
+      else if (get && !s.resumed && !keep.has(s.key)) s.stop(now); // lớp vừa bị tắt khỏi lượt này
       else s.setEnd(cur.origin + (s.t1 + s.d1) / this.scale, now);
     }
     cur.ptr = cur.seg.events.findIndex((e) => cur.origin + e.t / this.scale > now);

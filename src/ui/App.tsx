@@ -93,9 +93,19 @@ export function App() {
   const midis = useMemo(() => session.sing.map((n) => n.midi!), [session]);
   const voice = VOICES.some((v) => v.id === global.voicePick) ? (global.voicePick as VoiceId) : pickVoice(midis);
   const shift = global.singOctave === 'goc' ? 0 : octaveFor(voice, midis);
-  const outside = midis.filter((m) => m + shift < voiceOf(voice).low || m + shift > voiceOf(voice).high).length;
+
+  const harmony = session.vocals;
+  const second = VOICES.find((v) => v.id === global.backingVoice)?.id ?? (voiceOf(voice).male ? 'nu' : 'nam');
+  const backing = useMemo(() => harmony.mode === 'main' ? undefined : {
+    voice: second, shift: global.singOctave === 'goc' ? 0 : octaveFor(second, harmony.backing.map((n) => n.midi!)),
+  }, [harmony, second, global.singOctave]);
+  const backingOnly = harmony.mode === 'backing' && backing;
+  const activeVoice = backingOnly ? second : voice;
+  const activeShift = backingOnly ? backingOnly.shift : shift;
+  const outOfRange = (notes: number[], id: VoiceId, k: number) => notes.filter((m) => m + k < voiceOf(id).low || m + k > voiceOf(id).high).length;
+  const outside = (backingOnly ? 0 : outOfRange(midis, voice, shift)) + (backing ? outOfRange(harmony.backing.map((n) => n.midi!), second, backing.shift) : 0);
   const onHalt = useCallback((s: Session, measure: number | null) => { if (measure === null) store.drop(`vt:${s.score.key}`); else store.set(`vt:${s.score.key}`, measure); }, []);
-  const player = usePlayer({ session, scale, levels, voice, shift, offsetMs: global.offsetMs, awake: global.awake, onHalt, overlay: () => overlay.current, hud: () => hud.current });
+  const player = usePlayer({ session, scale, levels, voice: activeVoice, shift: activeShift, backing: harmony.mode === 'both' ? backing : undefined, offsetMs: global.offsetMs, awake: global.awake, onHalt, overlay: () => overlay.current, hud: () => hud.current });
   const { painter, leave, toggle, toA, seek, state, unlock, restore } = player;
 
   const patch = useCallback((f: (p: SongPrefs) => SongPrefs) => setSong((s) => ({ ...s, prefs: f(s.prefs) })), []);
@@ -262,13 +272,13 @@ export function App() {
 
       {show && show in DOCK && <div className={`veil light${out ? ' out' : ''}`} onClick={close} />}
       <Dock score={score} from={cfg.from} to={cfg.to} loop={cfg.loop} hidden={home} play={playing ? 'Tạm dừng' : state === 'idle' ? 'Phát' : 'Tiếp tục'} open={panel in DOCK ? (panel as DockPanel) : null}
-        keys={{ range, tempo: String(Math.round(bpm)), mode: cfg.mode === 'steady' ? 'Dẫn nhịp' : 'Nghe mẫu', sound: levels.sing.mute ? 'Không hát' : voiceOf(voice).name }}
+        keys={{ range, tempo: String(Math.round(bpm)), mode: cfg.mode === 'steady' ? 'Dẫn nhịp' : 'Nghe mẫu', sound: levels.sing.mute ? 'Không hát' : harmony.mode === 'both' ? 'Hai giọng' : voiceOf(activeVoice).name }}
         unit={unit} onToggle={toggle} onStart={toA} onLoop={() => setCfg({ loop: !cfg.loop })} onSeek={seek} onOpen={openDock}>
         {show && DOCK[show] && <Sheet title={DOCK[show]} kind="dock" out={out} at={at} onClose={close}>
           {show === 'range' ? <RangeSheet score={score} cfg={cfg} setCfg={setCfg} onTap={() => { setPicking({ first: null }); close(); }} />
             : show === 'tempo' ? <TempoSheet unit={unit} base={base / perBeat} scale={scale} setScale={setScale} />
             : show === 'mode' ? <ModeSheet cfg={cfg} setCfg={setCfg} />
-            : <SoundSheet prefs={prefs} patch={patch} voice={`${voiceOf(voice).name}${global.voicePick === 'auto' ? ', tự chọn' : ''}`} noAccomp={!canAccomp} onLab={() => toLab('sound')} />}
+            : <SoundSheet harmony={harmony} second={second} setSecond={(backingVoice) => setGlobal((g) => ({ ...g, backingVoice }))} prefs={prefs} patch={patch} voice={`${voiceOf(voice).name}${global.voicePick === 'auto' ? ', tự chọn' : ''}`} noAccomp={!canAccomp} onLab={() => toLab('sound')} />}
         </Sheet>}
       </Dock>
 
@@ -282,7 +292,7 @@ export function App() {
         {scanned && <button type="button" className="btn wide" onClick={() => { leave(); setPanel('review'); }}><Icon n="pencil" />Xem và sửa bản máy đọc</button>}
         <Library {...lib} />
       </Sheet>}
-      {show === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} sings={{ voice, shift, outside, total: midis.length, error: player.voiceError }} playing={playing} out={out} tab={tab} onTab={setTab} onStage={() => setPanel('stage', 'settings')} onLab={() => toLab('settings')} onHelp={() => setPanel('help', 'settings')} onClose={close}
+      {show === 'settings' && <Settings score={score} prefs={prefs} patch={patch} setCfg={setCfg} global={global} setGlobal={setGlobal} autoVoice={pickVoice(midis)} sings={{ voice, shift, outside: outOfRange(midis, voice, shift), total: midis.length, error: player.voiceError }} playing={playing} out={out} tab={tab} onTab={setTab} onStage={() => setPanel('stage', 'settings')} onLab={() => toLab('settings')} onHelp={() => setPanel('help', 'settings')} onClose={close}
         onProfile={(id) => { const p = profileOf(id); patch((x) => ({ ...x, profile: id, levels: { ...x.levels, sing: { ...x.levels.sing, mute: !p.sing } }, cfg: { ...x.cfg, timbre: p.timbre, countMode: p.countMode } })); }}
         onPart={(i) => patch((x) => { const d = defaults(score, i, x.cfg.from, x.cfg.to); return { ...x, profile: d.profile, levels: { ...x.levels, sing: { ...x.levels.sing, mute: d.levels.sing.mute } }, cfg: { ...x.cfg, part: i, staff: 0, voice: '', singStaff: d.cfg.singStaff, timbre: d.cfg.timbre, countMode: d.cfg.countMode } }; })}
         onClear={() => { leave(); store.clear(); setSaved([]); setGlobal(GLOBAL); setSong({ score, src: src.kind === 'luu' ? { kind: 'tam', from: 'tep' } : src, prefs: defaults(score, 0, 0, score.measures.length - 1) }); library.clear().catch(() => setError({ text: 'Trình duyệt chưa cho xóa các bài đã lưu.', hint: 'Hãy đóng các tab khác của app rồi thử lại.' })); }} />}

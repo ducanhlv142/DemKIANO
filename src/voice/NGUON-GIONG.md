@@ -20,3 +20,7 @@
 "Kiểm chứng" nghĩa là: đo cao độ, mốc vào, và cho máy nhận dạng tiếng nói (Whisper small) nghe chuỗi Đô Rê Mi Fa Sol La Si ở từng cao độ gốc. Máy thường nhận ra đủ bảy phụ âm đầu theo thứ tự, nhưng hay ghi lệch dấu và nguyên âm (ví dụ "Đó rê mì phá sơn la si"), rõ nhất ở giọng nữ từ Sol4 trở lên. Đây không thay cho tai người.
 
 28/12/2026, người dùng nghe thật và báo "dính chữ". Đo lại bằng hai máy nhận dạng trên chuỗi sáu tên nốt ngẫu nhiên: hát ở La4–Sol♯5 khó nghe ra chữ hơn hẳn so với La3–Sol♯4, và phụ âm đầu trước đây bị cắt còn 15–70 ms. Bản này giữ phụ âm và 120 ms đầu nguyên âm gần với âm gốc hơn, và app dời dòng hát theo quãng tám cho vừa giọng (đổi được trong Tùy chỉnh). Tỉ lệ nhận đúng tên nốt ở nốt dài 0,375 giây của giọng nữ từ 29–60% lên 58–60% (hai máy); ở nốt 0,19 giây chưa cải thiện, còn 15–40%. Cần người dùng nghe lại.
+
+## Ba giọng từ bản thu
+
+Jennifer, Chengu và Katy được dựng bằng tools/voice/build_recordings.py. Các giọng này giữ phụ âm đã cắt từ bản thu rồi dùng WORLD chỉnh cao độ phần nguyên âm ngân. Si ghép từ S của So và nguyên âm của Ti, Sol dùng âm So. Tiếng đếm vẫn là giọng tổng hợp. Nguồn mẫu, thay đổi và giấy phép nằm trong [NOTICE](../../public/voices/NOTICE.txt).

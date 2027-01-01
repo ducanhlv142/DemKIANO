@@ -1,19 +1,20 @@
 import type { Segment } from '../playback/session';
-import { loadBank, type VoiceId } from './bank';
+import { loadBank, loadVoice, type VoiceId } from './bank';
 import { buildBuses, type Levels } from './mixer';
-import { schedule } from './synth';
+import { schedule, type Backing } from './synth';
 
-export interface OfflineOptions { scale?: number; levels: Levels; voice: VoiceId; /** Số bán âm dời dòng hát */ shift?: number; sampleRate?: number; tail?: number }
+export interface OfflineOptions { backing?: Backing; scale?: number; levels: Levels; voice: VoiceId; /** Số bán âm dời dòng hát */ shift?: number; sampleRate?: number; tail?: number }
 /** Dựng âm thanh ngoại tuyến bằng đúng các hàm phát của chế độ thời gian thực. */
 export async function renderOffline(segments: Segment[], o: OfflineOptions): Promise<AudioBuffer> {
   const scale = o.scale ?? 1, sr = o.sampleRate ?? 44100;
   const dur = segments.reduce((s, x) => s + x.dur / scale, 0) + (o.tail ?? 0.3);
   const ctx = new OfflineAudioContext(1, Math.ceil(dur * sr), sr);
   const bank = await loadBank(ctx, o.voice);
+  if (o.backing && !bank.voices.has(o.backing.voice)) bank.voices.set(o.backing.voice, await loadVoice(ctx, o.backing.voice));
   const { bus } = buildBuses(ctx, o.levels);
   let origin = 0;
   for (const s of segments) {
-    for (const e of s.events) schedule({ ctx, bus, bank, voice: o.voice, shift: o.shift ?? 0 }, e.layer, e.p, origin + e.t / scale, origin + (e.t + e.d) / scale);
+    for (const e of s.events) schedule({ ctx, bus, bank, backing: o.backing, voice: o.voice, shift: o.shift ?? 0 }, e.layer, e.p, origin + e.t / scale, origin + (e.t + e.d) / scale);
     origin += s.dur / scale;
   }
   return ctx.startRendering();

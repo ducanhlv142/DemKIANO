@@ -1,3 +1,5 @@
+import { VOICES, type VoiceId } from '../../audio/bank';
+import type { Session, Vocals } from '../../playback/session';
 import type { CSSProperties } from 'react';
 import { SPEED } from '../../config';
 import type { Score } from '../../model/types';
@@ -60,16 +62,28 @@ export function ModeSheet({ cfg, setCfg }: { cfg: PracticeConfig; setCfg: SetCfg
   </>;
 }
 
-const LAYERS: [Layer, string, IconName][] = [['sing', 'Xướng âm', 'sing'], ['model', 'Đàn mẫu phần tôi', 'model'], ['accomp', 'Bè đệm', 'accomp'], ['click', 'Tiếng phách', 'click'], ['count', 'Giọng đếm', 'count']];
+const LAYERS: [Layer, string, IconName][] = [['sing', 'Xướng âm', 'sing'], ['model', 'Đàn mẫu phần tôi', 'model'], ['accomp', 'Nhạc cụ đệm', 'accomp'], ['click', 'Tiếng phách', 'click'], ['count', 'Giọng đếm', 'count']];
 /** Bàn trộn: chạm biểu tượng để tắt bật, kéo để chỉnh to nhỏ. */
-export function SoundSheet({ prefs, patch, voice, noAccomp, onLab }: { prefs: SongPrefs; patch(f: (p: SongPrefs) => SongPrefs): void; voice: string; noAccomp: boolean; onLab(): void }) {
+export function SoundSheet({ harmony, second, setSecond, prefs, patch, voice, noAccomp, onLab }: { harmony: Session['vocals']; second: VoiceId; setSecond(v: VoiceId): void; prefs: SongPrefs; patch(f: (p: SongPrefs) => SongPrefs): void; voice: string; noAccomp: boolean; onLab(): void }) {
   const { levels } = prefs;
   const put = (l: Layer, x: Partial<{ vol: number; mute: boolean }>) => patch((p) => ({ ...p, levels: { ...p.levels, [l]: { ...p.levels[l], ...x } } }));
   return <>
+    <Group title="Giọng hát" note={harmony.choices.length ? (prefs.cfg.mode === 'echo' && harmony.mode !== 'main' ? 'Bè phụ vẫn hát khi đến lượt bạn đàn.' : undefined) : 'Đoạn này không có bè phụ riêng. Hãy thử bài Hai khuông trò chuyện.'}>
+      <div className="seg vocalModes" role="group" aria-label="Bè xướng âm">
+        {([['main', 'Chỉ giọng chính'], ['backing', 'Chỉ giọng bè'], ['both', 'Cả hai']] as [Vocals, string][]).map(([mode, label]) =>
+          <button type="button" key={mode} disabled={mode !== 'main' && !harmony.choices.length} aria-pressed={mode === harmony.mode}
+            onClick={() => patch((p) => ({ ...p, cfg: { ...p.cfg, vocals: mode }, levels: { ...p.levels, sing: { mute: false, vol: p.levels.sing.vol || 0.8 } } }))}>{label}</button>)}
+      </div>
+      <Go label="Giọng xướng âm chính" value={voice} onClick={onLab} />
+      {harmony.mode !== 'main' && <>
+        <Pick label="Giọng bè" value={second} options={VOICES.map((v): [VoiceId, string] => [v.id, v.name])} set={setSecond} />
+        <Pick label="Bè trong bản nhạc" value={harmony.selected} options={harmony.choices.map((x): [string, string] => [x.key, x.label])} set={(backingLine) => patch((p) => ({ ...p, cfg: { ...p.cfg, backingLine } }))} />
+      </>}
+    </Group>
     <div className="mixer">{LAYERS.map(([l, name, icon]) => { const { vol, mute } = levels[l]; return <div key={l} className={mute ? 'mix mute' : 'mix'}>
       <button type="button" className="round" aria-pressed={!mute} aria-label={`${mute ? 'Bật' : 'Tắt'} ${name}`} onClick={() => put(l, { mute: !mute })}><Icon n={icon} /></button>
       <div><span>{name}<em>{mute ? 'Đang tắt' : `${Math.round(vol * 100)}%`}</em></span><Slider label={`Âm lượng ${name}`} value={vol} min={0} max={1} step={0.05} set={(v) => put(l, { vol: v, mute: false })} /></div></div>; })}</div>
-    {noAccomp && <p className="hint">Tệp này không có bè đệm cho phần bạn tập. App không tự sáng tác hòa âm.</p>}
-    <Group><Go label="Giọng xướng âm" value={voice} onClick={onLab} /></Group>
+    {noAccomp && <p className="hint">Hiện không có nhạc cụ đệm cho phần bạn tập.</p>}
+
   </>;
 }

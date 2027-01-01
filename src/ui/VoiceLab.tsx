@@ -57,7 +57,7 @@ export function VoiceLab({ pick, auto, onPick, onClose, onBack, out }: { pick: '
       <li className={pick === 'auto' ? 'on' : ''}><i className="tile"><Icon n="sing" /></i><div><b>Tự chọn theo bài</b><span>Nữ 1 hoặc Nam 1, tùy bài cao hay thấp. Bài này: {voiceOf(auto).name}</span></div><button type="button" className="use" aria-label="Chọn Tự chọn theo bài" aria-pressed={pick === 'auto'} onClick={() => onPick('auto')}>{pick === 'auto' ? <Icon n="check" /> : 'Chọn'}</button></li>
       {VOICES.map((v) => <li key={v.id} className={`${pick === v.id ? 'on' : ''} ${playing === v.id ? 'hear' : ''}`}>
         <button type="button" className="round" aria-label={`${playing === v.id ? 'Dừng' : 'Nghe'} ${v.name}`} disabled={busy === v.id} onClick={() => void hear(v.id)}>{busy === v.id ? <i className="spin" /> : <PlayIcon on={playing === v.id} />}</button>
-        <div><b>{v.name}</b><span>{v.about}</span><small>{v.core ? 'Có sẵn trong app' : have.has(v.id) ? 'Đã tải về máy' : `Tải khi nghe hoặc chọn, ${(v.bytes / 1e6).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`}</small></div>
+        <div><b>{v.name}</b><span>{['katy', 'jennifer', 'chengu'].includes(v.id) ? '' : 'Tổng hợp · '}{v.about}</span><small>{v.core ? 'Có sẵn trong app' : have.has(v.id) ? 'Đã tải về máy' : `Tải khi nghe hoặc chọn, ${(v.bytes / 1e6).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`}</small></div>
         <button type="button" className="use" aria-label={`Chọn ${v.name}`} aria-pressed={pick === v.id} onClick={() => onPick(v.id)}>{pick === v.id ? <Icon n="check" /> : 'Chọn'}</button></li>)}
     </ul>
     {err && <p className="alert" role="alert">{err}</p>}
@@ -65,6 +65,6 @@ export function VoiceLab({ pick, auto, onPick, onClose, onBack, out }: { pick: '
       <div className="row two">{[60, 120].map((b) => <button key={b} type="button" className="btn" disabled={busy === 'cau'} onClick={() => void phrase(b)}>Nghe ở {b}</button>)}</div>
       {clip && <div className="row col"><audio src={clip.url} controls autoPlay /><a href={clip.url} download={clip.name}>Tải tệp tiếng</a></div>}
     </Group>
-    <p className="hint">Đây là giọng tổng hợp bằng máy (Supertonic 3), không phải ca sĩ thật.</p>
+    <p className="hint">Jennifer, Chengu và Katy dùng bản thu người thật đã xử lý. Họ hát “So” cho Sol. Âm Si ghép từ S và i của cùng người hát. Sáu giọng còn lại và tiếng đếm dùng Supertonic 3. <a href="./voices/NOTICE.txt" target="_blank" rel="noreferrer">Nguồn giọng và giấy phép</a></p>
   </Sheet>;
 }

@@ -220,3 +220,4 @@ small .glyph{height:1em;margin:0 .15em -.08em 0}
 
 @keyframes fade{from{opacity:0}}@keyframes up{from{translate:0 100%}}@keyframes side{from{translate:calc(100% + 20px) 0}}@keyframes pop{from{opacity:0;translate:0 12px}}@keyframes spin{to{rotate:360deg}}
 @keyframes rise{from{opacity:0;translate:0 14px}}
+.seg.vocalModes button{flex:1 1 0;white-space:normal;line-height:1.25;padding:8px 4px;min-height:48px}

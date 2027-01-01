@@ -39,7 +39,7 @@ function check(name: string, m: ReturnType<typeof measure>) {
   console.log(line, m.filter((x) => Math.abs(x.onsetMs) >= 20 || Math.abs(x.cent ?? 0) >= 15).map((x) => `${x.midi}:${x.onsetMs.toFixed(0)}`).join(' ')); report.push(line);
   expect(Math.max(...c)).toBeLessThan(15); expect(Math.max(...o)).toBeLessThan(20);
 }
-for (const [bpm, scale] of [[60, 1], [120, 2]] as const) for (const voice of ['nu', 'nu2', 'tre', 'nam', 'nam3', 'tram'])
+for (const [bpm, scale] of [[60, 1], [120, 2]] as const) for (const voice of ['nu', 'nu2', 'tre', 'nam', 'nam3', 'tram', 'jennifer', 'chengu', 'katy'])
   test(`xướng âm giọng ${voice} ở ${bpm}: cao độ và mốc vào`, async ({ page }) => {
     const o = await render(page, { sample: 'kiem-tra-nhip', layer: 'sing', scale, voice });
     const m = measure(o); check(`Xướng âm giọng ${voice} ở ${bpm}`, m);
@@ -65,12 +65,12 @@ test('giai điệu cao hát bằng giọng nam: dời đúng một số quãng t
   await page.goto(DEV);
   const r = await page.evaluate(async () => { const load = (p: string) => import(/* @vite-ignore */ p); const { octaveFor, voiceOf, VOICES } = await load('/src/audio/bank.ts'); const tune = [69, 72, 74, 76, 79, 81, 77, 72];
     return (VOICES as { id: string }[]).map((v) => { const k = octaveFor(v.id, tune), x = voiceOf(v.id); return { id: v.id, k, in: tune.every((m) => m + k >= x.low && m + k <= x.high) }; }); });
-  expect(r.map((x) => [x.id, x.k])).toEqual([['nu', -12], ['nu2', -12], ['tre', -12], ['nam', -24], ['nam3', -24], ['tram', -24]]); expect(r.every((x) => x.in)).toBe(true);
+  expect(r.map((x) => [x.id, x.k])).toEqual([['nu', -12], ['nu2', -12], ['tre', -12], ['nam', -24], ['nam3', -24], ['tram', -24], ['jennifer', -12], ['chengu', -24], ['katy', -12]]); expect(r.every((x) => x.in)).toBe(true);
 });
 test('từng nửa cung trong vùng giọng đã kiểm chứng', async ({ page }) => {
   test.setTimeout(180_000);
   const S = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  for (const [voice, lo, hi] of [['nu', 53, 85], ['nu2', 49, 81], ['tre', 55, 87], ['nam', 41, 69], ['nam3', 41, 69], ['tram', 34, 62]] as const) {
+  for (const [voice, lo, hi] of [['nu', 53, 85], ['nu2', 49, 81], ['tre', 55, 87], ['nam', 41, 69], ['nam3', 41, 69], ['tram', 34, 62], ['jennifer', 51, 79], ['chengu', 41, 69], ['katy', 51, 79]] as const) {
     const ms = Array.from({ length: Math.ceil((hi - lo + 1) / 4) }, (_, k) => Array.from({ length: 4 }, (_, j) => Math.min(hi, lo + k * 4 + j)));
     const xml = `<score-partwise><part-list><score-part id="P1"><part-name>A</part-name></score-part></part-list><part id="P1">${ms.map((m, i) => `<measure number="${i + 1}">${i ? '' : '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><sound tempo="100"/>'}${m.map((x) => `<note><pitch><step>${S[x % 12]![0]}</step><alter>${S[x % 12]!.length - 1}</alter><octave>${Math.floor(x / 12) - 1}</octave></pitch><duration>1</duration></note>`).join('')}</measure>`).join('')}</part></score-partwise>`;
     check(`Dải nửa cung giọng ${voice} (MIDI ${lo}–${hi})`, measure(await render(page, { sample: '', xml, layer: 'sing', voice })));

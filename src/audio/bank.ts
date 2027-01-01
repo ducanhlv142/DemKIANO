@@ -10,8 +10,12 @@ import namMeta from '../voice/nam.json';
 import nam3Meta from '../voice/nam3.json';
 import tramMeta from '../voice/tram.json';
 
+import jennifer from '../voice/jennifer.json';
+import chengu from '../voice/chengu.json';
+import katy from '../voice/katy.json';
+
 export interface SungSample { midi: number; vowel: number; loopStart: number; loopEnd: number; main: AudioBuffer; coda: AudioBuffer | null }
-export type VoiceId = 'nu' | 'nu2' | 'tre' | 'nam' | 'nam3' | 'tram';
+export type VoiceId = 'nu' | 'nu2' | 'tre' | 'nam' | 'nam3' | 'tram' | 'jennifer' | 'chengu' | 'katy';
 export interface SungVoice { id: VoiceId; low: number; high: number; syl: Record<Syllable, SungSample[]> }
 export interface VoiceBank { voices: Map<VoiceId, SungVoice>; count: Map<number, AudioBuffer> }
 type Meta = typeof nuMeta;
@@ -28,6 +32,9 @@ export const VOICES = [
   def('nam', 'Nam 1', 'Giọng nam mặc định', namMeta, 51, true, true),
   def('nam3', 'Nam 2', 'Người khác Nam 1', nam3Meta, 51, true),
   def('tram', 'Nam trầm', 'Trầm nhất', tramMeta, 46, true),
+  def('jennifer', 'Jennifer', 'Nữ · bản thu đã chỉnh cao độ', jennifer, 63),
+  def('chengu', 'Chengu', 'Nam · bản thu đã chỉnh cao độ', chengu, 52, true),
+  def('katy', 'Katy', 'Nữ · bản thu đã chỉnh cao độ', katy, 65),
 ];
 export const voiceOf = (id: VoiceId) => VOICES.find((v) => v.id === id) ?? VOICES[0]!;
 

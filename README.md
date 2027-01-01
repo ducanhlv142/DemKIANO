@@ -31,7 +31,7 @@ Ngay trên màn hình đầu, bạn có thể chọn một bài đã lưu hoặc
 - **Đoạn:** chọn vài ô để tập đi tập lại.
 - **Tốc độ:** chọn từ 0.25x đến 2x, chậm lại khi bài khó, nhanh lên khi đã quen.
 - **Cách tập:** *Dẫn nhịp* để chơi cùng app từ đầu tới cuối, *Mẫu rồi tập* để nghe một lượt rồi tới mình.
-- **Âm thanh:** chỉnh to nhỏ hoặc tắt riêng từng tiếng, chọn một trong sáu giọng hát tên nốt.
+- **Âm thanh:** chỉnh to nhỏ hoặc tắt riêng từng tiếng, chọn trong 9 giọng (6 tổng hợp, 3 từ bản thu). Với bài có nhiều bè, chọn **Chỉ giọng chính**, **Chỉ giọng bè** hoặc **Cả hai**. Chọn riêng người hát và dòng nốt cho bè phụ. Thử bài **Hai khuông trò chuyện**. Khi nghe mẫu rồi tập, bè phụ vẫn hát ở lượt bạn chơi.
 - **Tùy chỉnh** (góc trên bên phải): nhạc cụ, cỡ khuông nhạc, sáu kiểu sân khấu, bàn phím và pedal.
 
 App dùng được với piano, guitar, violin, sáo, clarinet, trống, đàn tranh, đàn tỳ bà và giọng hát. Đã mở app một lần khi có mạng thì sau đó mất mạng vẫn tập được.

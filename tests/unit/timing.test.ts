@@ -129,3 +129,30 @@ describe('hai chế độ', () => {
     expect([count('leadin'), count('rests'), count('always')]).toEqual([0, 8, 16]);
   });
 });
+
+describe('bè xướng âm độc lập', () => {
+  it('ba cách nghe lấy đúng dòng nốt và cùng thời điểm, không nhân đôi đàn', () => {
+    const events = (vocals: 'main' | 'backing' | 'both') =>
+      session('piano-hai-khuong', { vocals, singStaff: 1 }).at(0)!.events;
+    const main = events('main'), backing = events('backing'), both = events('both');
+    const ids = (e: typeof main) => e.filter((x) => x.layer === 'sing').map((x) => [x.id, x.t, x.d]).sort();
+    expect(ids(main).length).toBeGreaterThan(0);
+    expect(ids(backing).length).toBeGreaterThan(0);
+    expect(ids(both)).toEqual(ids([...main, ...backing]));
+    expect(both.filter((e) => e.layer !== 'sing')).toEqual(main.filter((e) => e.layer !== 'sing'));
+    expect(backing.filter((e) => e.layer === 'sing').every((e) => e.p.kind === 'sing' && e.p.backing)).toBe(true);
+    const s = session('piano-hai-khuong', { vocals: 'both', singStaff: 1 });
+    expect(s.vocals.backing.every((n) => n.staff === 2)).toBe(true);
+  });
+  it('không dựng bè từ một dòng giai điệu', () => {
+    const s = session('kiem-tra-nhip', { vocals: 'both' });
+    expect(s.vocals.mode).toBe('main');
+    expect(s.vocals.backing).toEqual([]);
+  });
+  it('lượt tự chơi chỉ nghe giọng bè khi tắt giọng chính', () => {
+    const s = session('piano-hai-khuong', { mode: 'echo', vocals: 'both', singStaff: 1 });
+    const voices = s.at(1)!.events.filter((e) => e.p.kind === 'sing');
+    expect(voices.length).toBeGreaterThan(0);
+    expect(voices.every((e) => e.p.kind === 'sing' && e.p.backing)).toBe(true);
+  });
+});
