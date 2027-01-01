@@ -140,6 +140,16 @@ export function App() {
     if (s) load(() => open(s.xml, { kind: 'luu' }));
     else { goPractice(); setError({ text: `Không còn thấy bài "${l.title}" trên máy này.`, hint: 'Trình duyệt có thể đã dọn dữ liệu. Hãy mở lại từ tệp gốc.' }); setGlobal((g) => ({ ...g, last: null })); }
   }, [goPractice, load]);
+  const choosePractice = (id: string, mode: PracticeConfig['mode']) => {
+    unlock();
+    const echo = mode === 'echo';
+    const ok = load(() => {
+      const item = saved.find((s) => s.key === id);
+      const s = id === 'pending' ? song : item ? open(item.xml, { kind: 'luu' }) : openSample(id);
+      return { ...s, prefs: { ...s.prefs, cfg: { ...s.prefs.cfg, mode } } };
+    }, echo ? 'phat' : 'mo-lai');
+    if (ok && !echo) { setAt(window.innerWidth / 2); setPanel('tempo'); }
+  };
   const tryNow = () => {
     unlock();
     load(() => { const s = openSample(TRY), d = defaults(s.score, 0, s.prefs.cfg.from, s.prefs.cfg.to), x = SAMPLES.find((q) => q.id === TRY)!; return { ...s, prefs: { ...d, levels: s.prefs.levels, zoom: s.prefs.zoom, cfg: { ...d.cfg, from: x.from! - 1, to: x.to! - 1, mode: 'echo' } } }; }, 'phat');
@@ -264,7 +274,7 @@ export function App() {
 
       <input ref={fileInput} type="file" hidden accept=".musicxml,.xml,.mxl" data-testid="file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
       <Curtain key={`man-${stage.id}`} id={stage.id} open={!home} />
-      {home && <Home last={global.last} onTry={tryNow} onResume={() => { unlock(); void resume(); }} onHelp={() => setPanel('help')} onStage={() => setPanel('stage')} lib={lib} />}
+      {home && <Home pending={src.kind === 'tam' ? score.title : null} last={global.last} onTry={tryNow} onChoose={choosePractice} onResume={() => { unlock(); void resume(); }} onHelp={() => setPanel('help')} onStage={() => setPanel('stage')} lib={lib} />}
 
       {show && ['songs', 'settings', 'help', 'stage', 'lab'].includes(show) && <div className={`veil${out ? ' out' : ''}`} onClick={close} />}
       {show === 'songs' && <Sheet title="Bài nhạc" kind="full" out={out} onClose={close} done="Đóng">

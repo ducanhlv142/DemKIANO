@@ -5,7 +5,8 @@ import kuvko from './brand/kuvko-logo-horizontal-currentcolor.svg?raw';
 import type { LastSong } from './storage';
 import { Icon, NoteGlyph, PlayIcon } from './icons';
 import { Sheet } from './kit';
-import { Library, type LibraryProps } from './LibraryPanel';
+import { SAMPLES } from './samples';
+import { ImportButtons, Library, type LibraryProps } from './LibraryPanel';
 
 const mb = (n: number) => `${(n / 1e6).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`;
 export const useOffline = () => useSyncExternalStore(offline.subscribe, offline.get);
@@ -28,7 +29,10 @@ export function UpdateBar({ onSave }: { onSave(): void }) {
     <span className="pair"><button type="button" className="btn small gold" onClick={() => { onSave(); void applyUpdate().then((m) => { if (m) setMsg(m); }); }}>Cập nhật</button><button type="button" className="btn small" onClick={() => setLater(true)}>Để sau</button></span></div>;
 }
 
-export function Home({ last, onTry, onResume, onHelp, onStage, lib }: { last: LastSong | null; onTry(): void; onResume(): void; onHelp(): void; onStage(): void; lib: LibraryProps }) {
+export function Home({ pending, last, onTry, onChoose, onResume, onHelp, onStage, lib }: { pending: string | null; last: LastSong | null; onTry(): void; onChoose(id: string, mode: 'steady' | 'echo'): void; onResume(): void; onHelp(): void; onStage(): void; lib: LibraryProps }) {
+  const [choice, setChoice] = useState('');
+  const available = (id: string) => (id === 'pending' && pending) || lib.saved.some((s) => s.key === id) || SAMPLES.some((s) => s.id === id);
+  const selected = available(choice) ? choice : pending ? 'pending' : last && available(last.id) ? last.id : SAMPLES[0]!.id;
   return <div className="home" role="region" aria-label="Màn hình đầu">
     <header className="hometop">
       {/* Tệp logo chính thức, nhúng nguyên để hai chữ K ăn theo màu nền sân khấu */}
@@ -36,14 +40,35 @@ export function Home({ last, onTry, onResume, onHelp, onStage, lib }: { last: La
       <button type="button" className="round" aria-label="Đổi sân khấu" onClick={onStage}><Icon n="curtain" /></button>
       <button type="button" className="round" aria-label="Trợ giúp và thêm vào màn hình chính" onClick={onHelp}><Icon n="help" /></button>
     </header>
-    <div className="hero"><h1>{APP_NAME}</h1><p>Nghe mẫu, bắt nhịp, xướng âm và tập từng đoạn cùng bản nhạc.</p>
-      <div className="starts">
-        {last && <button type="button" className="start main" onClick={onResume}><i className="disc"><PlayIcon on={false} /></i><span><b>Tập tiếp</b><small>{last.title}, <span className="nw">{last.range}</span>, <span className="nw"><NoteGlyph unit={last.bpm.split(' ')[0]!} /> {last.bpm.split(' ').pop()}</span></small></span></button>}
-        <button type="button" className={last ? 'start' : 'start main'} onClick={onTry}><i className="disc">{last ? <Icon n="ear" /> : <PlayIcon on={false} />}</i><span><b>Tập thử ngay</b><small>{last ? 'Bài có sẵn, nghe mẫu rồi tự chơi' : 'Bài có sẵn: nghe mẫu một lượt rồi tới bạn chơi'}</small></span></button>
-      </div>
+    <div className="hero">
+      <h1>{APP_NAME}</h1>
+      <section className="entry">
+        <h2>Nhập bản nhạc</h2>
+        <ImportButtons {...lib} />
+      </section>
+      <section className="starts">
+        <h2>Chọn cách chơi</h2>
+        <label className="pickSong"><span>Bài nhạc</span>
+          <select aria-label="Chọn bài nhạc" value={selected} onChange={(e) => setChoice(e.target.value)}>
+            {pending && <option value="pending">{pending} · Chưa lưu</option>}
+            {lib.saved.length > 0 && <optgroup label="Bài của bạn">{lib.saved.map((s) => <option key={s.key} value={s.key}>{s.title}</option>)}</optgroup>}
+            <optgroup label="Bài mẫu">{SAMPLES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>
+          </select><Icon n="down" />
+        </label>
+        <button type="button" className="start" onClick={() => onChoose(selected, 'steady')}>
+          <i className="disc"><Icon n="sliders" /></i><span><b>Chơi theo yêu cầu</b><small>Tự chọn tốc độ và đoạn tập.</small></span><Icon n="next" />
+        </button>
+        <button type="button" className="start" onClick={() => onChoose(selected, 'echo')}>
+          <i className="disc"><PlayIcon on={false} /></i><span><b>Chơi theo mẫu</b><small>Nghe mẫu rồi đàn theo nhịp.</small></span><Icon n="next" />
+        </button>
+      </section>
       <UpdateBar onSave={() => undefined} />
     </div>
-    <div className="shelf"><Library {...lib} /><OfflineNote /></div>
+    <div className="shelf">
+      {last && <button type="button" className="start resume" onClick={onResume}><i className="disc"><Icon n="start" /></i><span><b>Tập tiếp</b><small>{last.title}, <span className="nw">{last.range}</span>, <span className="nw"><NoteGlyph unit={last.bpm.split(' ')[0]!} /> {last.bpm.split(' ').pop()}</span></small></span></button>}
+      <Library {...lib} onTry={onTry} />
+      <OfflineNote />
+    </div>
   </div>;
 }
 

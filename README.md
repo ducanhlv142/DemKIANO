@@ -18,7 +18,13 @@ Chụp bản nhạc giấy, app đọc nốt, đếm nhịp, hát tên nốt và
 
 Lần đầu app tải thêm khoảng 175 MB nên hãy dùng Wi-Fi. Mỗi trang thường mất nửa phút đến một phút rưỡi, trong lúc đó đừng khóa màn hình. App đọc được bản in, chưa đọc được bản viết tay, trống và TAB. Với ảnh mờ, app tự tăng tương phản khi cần và giữ ảnh đối chiếu. Khi thấy cảnh báo, chạm **Xem và sửa** để so với bản in. Gợi ý sửa trường độ chỉ có hiệu lực khi bạn chọn **Áp dụng cho ô này**. Nếu máy bỏ sót nốt, hãy thêm nốt thiếu thay vì kéo dài nốt bên cạnh.
 
-Có sẵn tệp nhạc từ MuseScore hay phần mềm khác thì chạm **Tệp MusicXML** (.musicxml, .xml, .mxl). Chưa có bản nhạc nào thì chạm **Tập thử ngay**.
+Có sẵn tệp nhạc từ MuseScore hay phần mềm khác thì chạm **Tệp MusicXML** (.musicxml, .xml, .mxl). Khi mở bài, bấm **Cách tập** để đổi giữa dẫn nhịp và nghe mẫu rồi tập.
+
+Ngay trên màn hình đầu, bạn có thể chọn một bài đã lưu hoặc một bài mẫu trong ô **Bài nhạc**.
+
+- **Chơi theo yêu cầu** mở bảng tốc độ. Bấm **Xong**, chọn **Đoạn** nếu cần rồi bấm **Phát**.
+- **Chơi theo mẫu** bắt đầu lượt nghe mẫu rồi chuyển sang lượt bạn chơi.
+- **Tập tiếp** mở lại bài gần nhất với đoạn và tốc độ đã lưu.
 
 ## Tập
 

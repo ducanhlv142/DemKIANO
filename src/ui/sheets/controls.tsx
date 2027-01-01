@@ -44,7 +44,7 @@ export function ModeSheet({ cfg, setCfg }: { cfg: PracticeConfig; setCfg: SetCfg
   const echo = cfg.mode === 'echo';
   return <>
     <div className="cards" role="group" aria-label="Chế độ tập">
-      {([['steady', 'Dẫn nhịp', 'App đệm và đếm, bạn chơi cùng suốt đoạn', 'click'], ['echo', 'Mẫu rồi tập', 'Nghe mẫu một lượt, lượt sau tới bạn chơi', 'ear']] as const).map(([m, name, about, icon]) => <button key={m} type="button" aria-label={name} aria-pressed={cfg.mode === m} onClick={() => setCfg({ mode: m })}><Icon n={icon} /><b>{name}</b><span>{about}</span></button>)}
+      {([['steady', 'Dẫn nhịp', 'Chơi theo yêu cầu. Bạn chọn đoạn và tốc độ.', 'click'], ['echo', 'Mẫu rồi tập', 'Chơi theo mẫu. Nghe một lượt rồi đến bạn.', 'ear']] as const).map(([m, name, about, icon]) => <button key={m} type="button" aria-label={name} aria-pressed={cfg.mode === m} onClick={() => setCfg({ mode: m })}><Icon n={icon} /><b>{name}</b><span>{about}</span></button>)}
     </div>
     {echo && <Group title="Khi nghe mẫu rồi tập">
       <Check label="Chỉ nghe mẫu ở lượt đầu" on={cfg.demoOnce} set={(demoOnce) => setCfg({ demoOnce })} />
